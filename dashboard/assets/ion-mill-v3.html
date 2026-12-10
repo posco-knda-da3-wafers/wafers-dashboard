@@ -166,6 +166,8 @@
     [data-embedded="true"] .layout > .card { border: 0; border-radius: 0; }
     [data-embedded="true"] .layout[data-panel="off"] .stage, [data-embedded="true"] .stage { height: clamp(300px, 72vw, 380px); }
     [data-embedded="true"] .legend { font-size: 11px; }
+    /* 대시보드 근거 창 안에서는 센서 원 이름(FLOWCOOLFLOWRATE 등)을 숨긴다 · 단독 페이지에서는 그대로 (2026-12-10) */
+    [data-embedded="true"] .info .sensors, [data-embedded="true"] .part-row code { display: none; }
     .info .alarm-desc { margin: 2px 0 6px; color: var(--watch); font-weight: 700; }
     /* 범례 선 색·고장 설명 바탕 (테마마다 다름) */
     :root { --pbn: #ffdb92; --argon: #c8c8dc; --fault-bg: #211c14; }

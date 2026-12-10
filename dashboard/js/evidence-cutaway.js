@@ -44,6 +44,7 @@ const evidenceOverlay = (() => {
     context.textContent = predictionContext;
     frame.title = `${predictionContext} 설비 절면도`;
     const query = new URLSearchParams({ embed: '1', view: 'alarm', part, desc: name, theme: document.documentElement.dataset.theme || 'light' });   // 절면도도 같은 테마로
+    query.set('v', '20261210a');   // 절면도 파일을 고치면 이 번호를 올린다 (브라우저 캐시 갱신)
     frame.src = `./assets/ion-mill-v3.html?${query}`;
   }
 

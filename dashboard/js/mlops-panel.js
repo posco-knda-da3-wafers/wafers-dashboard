@@ -50,8 +50,8 @@
     already_active: '이미 이 시각에 운영 중인 버전입니다.',
     model_version_not_registered: 'DB 에 등록되지 않은 버전입니다.',
     no_predictions: 'DB 에 예측 데이터가 없습니다.',
-    mlops_control_disabled: '서버에서 모델 전환이 꺼져 있습니다 (core MLOPS_CONTROL_ENABLED).',
-    invalid_control_token: '전환 토큰이 맞지 않습니다 (대시보드·core 의 MLOPS_CONTROL_TOKEN 확인).',
+    mlops_control_disabled: '서버에서 모델 전환이 꺼져 있습니다.',
+    invalid_control_token: '모델 전환 권한을 확인하지 못했습니다.',
     invalid_model_version: '버전 이름 형식이 올바르지 않습니다.'
   };
 
@@ -70,7 +70,7 @@
       try { body = await response.json(); } catch { throw new Error(`응답 형식을 확인해 주세요 (${response.status}).`); }
       if (!response.ok) {
         const detail = typeof body?.detail === 'string' ? body.detail : '';
-        throw new Error(ERRORS[detail] || (response.status === 403 && !detail ? '이 주소에서는 변경할 수 없습니다 (Nginx 차단).' : `API 요청 실패 (${response.status}${detail ? ` · ${detail}` : ''})`));
+        throw new Error(ERRORS[detail] || (response.status === 403 && !detail ? '이 주소에서는 변경할 수 없습니다.' : `API 요청 실패 (${response.status}${detail ? ` · ${detail}` : ''})`));
       }
       return body;
     } catch (error) {
@@ -85,9 +85,29 @@
     if (model.is_active) return { status: '운영 중', action: null, label: '운영 중' };
     if (!trained) return { status: '학습 전', action: null, label: '학습 전', why: model.blocked_reason || '재생 시각에 아직 학습되지 않은 버전입니다' };
     if (model.can_rollback) return { status: '직전 운영', action: 'rollback', label: '롤백' };
-    if (model.can_activate) return { status: '후보 (판정 통과)', action: 'activate', label: '전환' };
+    // 판정 '거절' 버전은 서버가 can_activate 를 줘도 '후보 (판정 통과)'로 적지 않는다 (판정 칸과 모순 · 2026-12-10)
+    const rejected = model.gate_verdict === 'hold' || model.status === 'rejected';
+    if (rejected && (model.can_activate || model.requires_force)) return { status: '판정 거절', action: 'force', label: '강제 전환', why: model.blocked_reason || '승격 판정을 통과하지 못한 버전입니다' };
+    if (rejected) return { status: '판정 거절', action: null, label: '전환 불가', why: model.blocked_reason };
+    // 판정을 거친(통과) 버전만 '판정 통과', 첫 학습 기준 버전은 그냥 '후보'
+    if (model.can_activate) return { status: model.gate_verdict === 'promote' ? '후보 (판정 통과)' : '후보', action: 'activate', label: '전환' };
     if (model.requires_force) return { status: model.status === 'rejected' ? '판정 거절' : '후보 (미판정)', action: 'force', label: '강제 전환', why: model.blocked_reason };
     return { status: model.status || '—', action: null, label: '전환 불가', why: model.blocked_reason };
+  }
+
+  // 서버 표시 이름 'd0_unweighted (6h·24h)' → 'd0_unweighted · 6·24시간 예측'. 영문 약어 대신 우리말 예측 구간으로 적는다 (값은 서버 그대로)
+  function horizonName(name) {
+    const match = /^(.*?)\s*\((\d+)h·(\d+)h\)\s*$/.exec(name || '');
+    if (!match) return name;
+    const [, base, short, long] = match;
+    return `${base} · ${short}·${long}시간 예측`;
+  }
+
+  // 서버 메모 'cycle 0' → '첫 학습', 'cycle 2' → '재학습 2회' (영문 약어 대신 · 2026-12-10)
+  function cycleText(note) {
+    const match = /^cycle\s*(\d+)$/i.exec(String(note ?? '').trim());
+    if (!match) return note;
+    return match[1] === '0' ? '첫 학습' : `재학습 ${match[1]}회`;
   }
 
   function verdictText(model) {
@@ -101,15 +121,18 @@
     models = result?.models || [];
     controlEnabled = Boolean(result?.control_enabled);
     panel.dataset.mode = isLive ? 'live' : 'fallback';
+    // 모델 목록을 못 받으면(404·예시 모드 등) 빈 표와 오류 문구 대신 버전 표 묶음을 통째로 숨긴다. 원인은 콘솔에만 (2026-12-10)
+    panel.hidden = !isLive;
+    if (!isLive && error) console.warn('[mlops-panel] 모델 목록 조회 실패:', error);
     const minutes = replayMinutes();
     asOfText = isLive ? (minutes === null ? '마지막 시점' : `재생 ${minutes.toLocaleString('ko-KR')}분 시점`) : '';
     panel.querySelector('[data-scope]').textContent = isLive
-      ? `기준: ${asOfText} · 지표는 각 버전의 판정 평가 구간(eval_window), 20대 기준`
-      : `모델 목록을 불러오지 못했습니다${error ? ` (${error})` : ''}.`;
+      ? `기준: ${asOfText} · 지표는 각 버전의 판정 평가 구간, 20대 기준`
+      : '';
     panel.querySelector('[data-mode]').textContent = !isLive ? ''
-      : proxyReadOnly ? '읽기 전용 중계(:8001)로 열려 조회만 됩니다. 전환은 대시보드 배포 주소(Nginx)에서 합니다.'
-      : !sameOrigin ? '다른 출처 API 라 조회만 됩니다. 전환은 대시보드 배포 주소(Nginx)에서 합니다.'
-      : !controlEnabled ? '서버에서 모델 전환이 꺼져 있어 조회만 됩니다 (core MLOPS_CONTROL_ENABLED=false).'
+      // 읽기 전용 중계(:8001)·다른 출처 API 는 조회만 된다. 화면에는 주소·서버 설정 이름 없이 한 줄로 알린다
+      : (proxyReadOnly || !sameOrigin) ? '이 화면에서는 조회만 됩니다. 버전 전환은 배포된 대시보드에서 합니다.'
+      : !controlEnabled ? '서버에서 모델 전환이 꺼져 있어 조회만 됩니다.'
       : '전환은 지금 재생 시각의 다음 순간부터 적용됩니다 (재생을 진행하면 그래프에 나타남). 그 이전 그래프·경보는 그대로 남습니다.';
     const tbody = panel.querySelector('tbody');
     tbody.replaceChildren();
@@ -117,7 +140,7 @@
       const state = rowState(model);
       const row = node('tr');
       const identity = node('td', model.version);
-      identity.append(node('small', [model.display_name, model.note].filter(Boolean).join(' · ')));
+      identity.append(node('small', [horizonName(model.display_name), cycleText(model.note)].filter(Boolean).join(' · ')));
       const status = node('td', state.status);
       // 운영 중 설비 수: 분모는 이 시점에 기록이 있는 설비(available_tools). 기록 없는 설비가 있으면 '(기록 n/전체)'를 덧붙인다
       if (model.is_active && model.tool_count) {
@@ -220,12 +243,12 @@
     const slot = document.getElementById('model-registry-slot');
     if (!body || document.getElementById('mlops-models')) return;
     panel = node('section', undefined, 'mlops-panel'); panel.id = 'mlops-models';
-    panel.innerHTML = '<h3>모델 버전 · 전환/롤백 (MLOps)</h3>' +
-      '<p>DB 에 등록된 버전입니다. 화면 그래프·경보는 각 시각에 운영 중인 버전의 값을 이어 붙여 보여 줍니다.</p>' +
+    panel.innerHTML = '<h3>모델 버전 · 전환/롤백</h3>' +
+      '<p>등록된 버전입니다. 화면 그래프·경보는 각 시각에 운영 중인 버전의 값을 이어 붙여 보여 줍니다.</p>' +
       '<p class="mlops-source" data-scope></p>' +
       '<p data-mode></p><div class="mlops-table-wrap"><table class="mlops-table">' +
       '<caption class="sr-only">등록 모델 버전과 승격 판정</caption><thead><tr><th>버전</th><th>상태</th>' +
-      '<th>재현율 / F2</th><th>FA/주</th><th>판정</th><th>제어</th></tr></thead><tbody></tbody></table></div>';
+      '<th>포착률 / F2</th><th>오경보/주</th><th>판정</th><th>제어</th></tr></thead><tbody></tbody></table></div>';   // 용어를 모델 창 첫 화면(포착률·오경보)과 통일
     notice = node('p', '', 'mlops-message'); notice.setAttribute('role', 'status');
     panel.append(notice);
     if (slot) slot.replaceWith(panel); else body.prepend(panel);

@@ -8,7 +8,7 @@
 @media (max-width: 960px) {
   .dashboard-grid, .dashboard-grid.is-filtered { grid-template-columns: minmax(0, 1fr); }
   .detail-stack > .trend-top { padding-bottom: 6px; }
-  .summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .summary, .summary.is-five { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .summary li:nth-child(4) { border-inline-start: 0; }
   .summary li:nth-child(n+4) { border-top: 1px solid var(--line); }
 }

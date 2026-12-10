@@ -9,14 +9,14 @@
   <script src="./js/theme.js?v=20261208a"></script>   <!-- 테마: 화면 그리기 전에 정한다 -->
   <script src="./js/auth-guard.js?v=20261209p"></script>
   <!-- 화면 스타일: 순서가 곧 우선순위다 (뒤 파일이 앞 파일을 덮어씀) -->
-  <link rel="stylesheet" href="./css/layout.css?v=20261210o">
+  <link rel="stylesheet" href="./css/layout.css?v=20261210p">
   <link rel="stylesheet" href="./css/board.css?v=20261208t">
   <link rel="stylesheet" href="./css/detail.css?v=20261209p">
   <link rel="stylesheet" href="./css/evidence-panel.css?v=20261208t">
-  <link rel="stylesheet" href="./css/responsive.css?v=20261208a">   <!-- 너비별 조정은 맨 뒤에 -->
+  <link rel="stylesheet" href="./css/responsive.css?v=20261210p">   <!-- 너비별 조정은 맨 뒤에 -->
   <link rel="stylesheet" href="./css/evidence-cutaway.css?v=20261208t">
   <link rel="stylesheet" href="./css/mlops-panel.css?v=20261209r">
-  <link rel="stylesheet" href="./css/model-info.css?v=20261210e">   <!-- 모델 정보 창 간소화판 -->
+  <link rel="stylesheet" href="./css/model-info.css?v=20261210p">   <!-- 모델 정보 창 간소화판 -->
   <link rel="stylesheet" href="./css/guide-overlay.css?v=20261209a">   <!-- 화면 안내 오버레이 (3단계). 이 줄과 아래 guide-overlay.js 줄을 지우면 안내만 빠진다 -->
   <link rel="stylesheet" href="./css/help-tips.css?v=20261209b">   <!-- 기능별 ⓘ 설명 말풍선. 이 줄과 아래 help-texts.js·help-tips.js 두 줄을 지우면 ⓘ 만 빠진다 -->
 </head>
@@ -56,7 +56,7 @@
           <span class="priority-count status-priority">우선 점검 <strong class="mono" id="priority-count"></strong></span>
         </div>
       </div>
-      <p class="snapshot">데이터 기준일 <time class="mono" id="snapshot"></time></p>
+      <p class="snapshot" hidden>데이터 기준일 <time class="mono" id="snapshot"></time></p>   <!-- 날짜는 헤더 '기준 MM.DD HH:MM'에 합침 (2026-12-10) -->
     </div>
 
     <!-- 모듈 상태 집계 및 필터 -->
@@ -357,9 +357,9 @@
     </div>
   </dialog>
 
-  <script src="./js/evidence-cutaway.js?v=20261208t"></script>
+  <script src="./js/evidence-cutaway.js?v=20261210p"></script>
   <!-- 서버 조회 연결 층 (조회 + 팀 내부 쓰기). 이 줄과 api-adapter.js 를 지우면 예시 데이터 화면으로 돌아간다 -->
-  <script src="./js/api-adapter.js?v=20261210o"></script>
+  <script src="./js/api-adapter.js?v=20261210p"></script>
   <!-- 재생 막대 (서버 데이터일 때만 헤더에 나타남). 이 줄과 replay-bar.js 를 지우면 재생 막대만 빠진다.
        ?v= 는 브라우저가 예전 파일을 쓰지 않게 하는 표시: 파일을 고치면 값을 바꾼다 -->
   <script src="./js/replay-bar.js?v=20261208c"></script>
@@ -367,23 +367,23 @@
        순서 규칙: board-utils → board-data → board-state 는 먼저(읽는 즉시 서로의 값을 씀), bootstrap 은 맨 마지막.
        나머지는 함수 정의만 있어 순서가 자유롭지만 이 순서를 유지한다. 모든 파일이 같은 전역 범위를 쓰므로 최상위 이름이 겹치면 안 된다. -->
   <script src="./js/board-utils.js?v=20261210n"></script>
-  <script src="./js/board-data.js?v=20261209p"></script>
+  <script src="./js/board-data.js?v=20261210p"></script>
   <script src="./js/board-state.js?v=20261209a"></script>
-  <script src="./js/board.js?v=20261209p"></script>
+  <script src="./js/board.js?v=20261210p"></script>
   <script src="./js/model-catalog.js?v=20261210d"></script>   <!-- 모델 버전별 고정 설명값 (model-info.js 가 읽음) -->
-  <script src="./js/model-info.js?v=20261210n"></script>
-  <script src="./js/risk-panel.js?v=20261210n"></script>
-  <script src="./js/evidence.js?v=20261208c"></script>
-  <script src="./js/show-module.js?v=20261210n"></script>
+  <script src="./js/model-info.js?v=20261210r"></script>
+  <script src="./js/risk-panel.js?v=20261210p"></script>
+  <script src="./js/evidence.js?v=20261210p"></script>
+  <script src="./js/show-module.js?v=20261210p"></script>
   <script src="./js/history.js?v=20261210n"></script>
   <script src="./js/alarm-ack.js?v=20261208a"></script>
-  <script src="./js/chart.js?v=20261210n"></script>
+  <script src="./js/chart.js?v=20261210p"></script>
   <script src="./js/bootstrap.js?v=20261209p"></script>
-  <script src="./js/mlops-panel.js?v=20261210e"></script>
+  <script src="./js/mlops-panel.js?v=20261210p"></script>
   <!-- 화면 안내 오버레이: 로그인 후 첫 접속에 1회 자동 표시, 헤더 ? 버튼으로 다시 열기. 화면 파일을 읽기만 한다 -->
   <script src="./js/guide-overlay.js?v=20261209p"></script>
   <!-- 기능별 ⓘ 설명 말풍선: 문구는 help-texts.js 한 곳에서 고친다 (문구 파일을 먼저 읽는다). 화면 파일을 읽기만 한다 -->
-  <script src="./js/help-texts.js?v=20261209q"></script>
+  <script src="./js/help-texts.js?v=20261210p"></script>
   <script src="./js/help-tips.js?v=20261209p"></script>
 </body>
 </html>

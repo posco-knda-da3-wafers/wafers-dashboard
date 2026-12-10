@@ -95,8 +95,10 @@
     const text = String(tier ?? '');
     const rule = /^PRESSURE_HIGH_(R\d+)$/.exec(text)?.[1];   // 'PRESSURE_HIGH_R2' → 'R2'
     if (rule) return { horizon: 'rule', rule, title: `고압 규칙 경보 ${rule} 발령` };
-    if (text.startsWith('P2')) return { horizon: 'day', title: '12시간 위험 경보 발령' };
-    return { horizon: 'six', title: '3시간 위험 경보 발령' };   // P1 또는 알 수 없으면 3시간으로
+    // 시간 이름은 운영 모델의 예측 구간을 따른다 (6·24시간 모델이면 6·24시간 · board-utils.js HORIZON_HOURS)
+    const hours = typeof HORIZON_HOURS === 'object' ? HORIZON_HOURS : { six: 3, day: 12 };
+    if (text.startsWith('P2')) return { horizon: 'day', title: `${hours.day}시간 위험 경보 발령` };
+    return { horizon: 'six', title: `${hours.six}시간 위험 경보 발령` };   // P1 또는 알 수 없으면 짧은 구간으로
   }
 
   // /api/tools 의 장비 1대 → 2안 모듈 모양 { id, status, six, day, alarm, alarmState, ... }
@@ -346,7 +348,7 @@
     const fix = () => {
       const text = note.textContent;
       const next = text.includes('등록된 예시 요인이 없습니다') ? '이 예측 구간에는 서버 기여 요인이 없습니다. 경보가 발령된 모듈만 제공됩니다.'
-        : text.includes('예시') ? '서버 경보 상세(/api/alarms)의 부위별 비중과 요인입니다.' : text;
+        : text.includes('예시') ? '경보 상세 기준 부위별 비중과 요인입니다.' : text;
       if (next !== text) note.textContent = next;
     };
     new MutationObserver(fix).observe(note, { childList: true, characterData: true, subtree: true });
@@ -549,7 +551,9 @@
       if (banner) banner.hidden = true;
       return;
     }
-    showBanner('warn', `${label} · 일부 항목 ${warnings.length}건을 불러오지 못했습니다 (${warnings[0]}${warnings.length > 1 ? ' 외' : ''})`);
+    // 띠에는 사용자용 문장만 (API 경로·주소가 든 원인은 콘솔에만). 장비 번호 없는 행 제외 같은 안내는 그대로 보여 준다
+    const shown = warnings.find(text => !/\/|https?:|\.bat/.test(text));
+    showBanner('warn', `${label} · 일부 항목 ${warnings.length}건을 불러오지 못했습니다${shown ? ` (${shown}${warnings.length > 1 ? ' 외' : ''})` : ''}`);
     console.warn('[api-adapter] 일부 누락:', warnings);
   }
 
@@ -598,7 +602,7 @@
     ctx = { demo, demoFactors };
     minutes = savedReplayMinutes();
     setSourceLabel('서버 연결 중', API_BASE, 'pending');   // 연결하는 동안은 경고색 배지를 띄우지 않는다 (서버 모드 전환 시 깜빡임 방지)
-    showBanner('loading', `서버 데이터를 불러오는 중… (${API_BASE})`);
+    showBanner('loading', '서버 데이터를 불러오는 중…');   // 주소는 띠에 적지 않는다 (배지 title 에 있음)
     try {
       await getJson('/health', {}, HEALTH_TIMEOUT_MS);
       const [{ toolsBody, modules }, summary] = await Promise.all([
@@ -628,10 +632,11 @@
       showBanner(error.empty ? 'warn' : 'error', error.empty
         ? `서버에 연결됐지만 ${error.noId ? '장비 목록에 장비 번호가 없어' : '장비 목록이 비어 있어'} 예시 데이터로 표시합니다`
         : error.httpStatus
-          ? `서버가 오류로 응답해 예시 데이터로 표시합니다 · ${error.message}`   // 연결은 됐지만 서버가 오류를 돌려줌
+          ? '서버가 오류로 응답해 예시 데이터로 표시합니다'   // 연결은 됐지만 서버가 오류를 돌려줌
           : convertFailed
-            ? `서버 응답을 화면 값으로 바꾸지 못해 예시 데이터로 표시합니다 · ${error.message}`
-            : `서버에 연결하지 못해 예시 데이터로 표시합니다 · ${error.message}`);
+            ? '서버 응답을 읽지 못해 예시 데이터로 표시합니다'
+            : '서버에 연결하지 못해 예시 데이터로 표시합니다');
+      // 자세한 원인(경로·주소·실행 방법)은 띠에 적지 않고 아래 콘솔 경고와 배지 title 에만 남긴다 (2026-12-10)
       console.warn('[api-adapter] 예시 모드로 전환:', error);
       document.dispatchEvent(new CustomEvent('wafers-api:fallback', { detail: { reason: error.message } }));   // 재생 막대가 안내만 표시
     }
@@ -675,7 +680,7 @@
         window.wafersBoard?.refresh();   // 2안 화면 다시 그리기
         return true;
       } catch (error) {
-        showBanner('warn', `재생 시점을 불러오지 못해 이전 화면을 유지합니다 · ${error.message}`);
+        showBanner('warn', '재생 시점을 불러오지 못해 이전 화면을 유지합니다');   // 원인은 아래 콘솔 경고에
         console.warn('[api-adapter] 재생 조회 실패:', error);
         return false;
       }
@@ -747,7 +752,7 @@
       saved = await response.json();
     } catch (error) {
       if (error.name === 'AbortError') throw new Error(`저장 응답 없음 (${REQUEST_TIMEOUT_MS / 1000}초)`);
-      if (error instanceof TypeError) throw new Error('로컬 API 에 연결하지 못했습니다 (run_local.bat 확인)');
+      if (error instanceof TypeError) throw new Error('서버에 연결하지 못했습니다');
       throw error;
     } finally {
       clearTimeout(timer);

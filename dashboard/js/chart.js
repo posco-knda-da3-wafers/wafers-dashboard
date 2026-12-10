@@ -97,6 +97,19 @@ function standbyRuns(valueLists) {
   return runs;
 }
 
+// 세로축 상한(%) 고르기: 그릴 값과 기준선 최댓값 × 1.2 이상인 가장 작은 '보기 좋은' 값
+function chartTop(trends) {
+  const values = trends.flatMap(trend => [...(trend.values ?? []), trend.latest, trend.limit, ...trend.limitSegments.map(segment => segment.value)])
+    .filter(Number.isFinite);
+  const peak = values.length ? Math.max(...values) : 100;
+  return [10, 20, 30, 40, 60, 80, 100].find(top => top >= peak * 1.2) ?? 100;
+}
+// 세로축 눈금: 상한에 맞춰 4~5칸 (예: 30% → 0·10·20·30, 40% → 0·10·20·30·40)
+function chartTicks(top) {
+  const step = top <= 10 ? 2.5 : top <= 40 ? 10 : 20;
+  return Array.from({ length: Math.round(top / step) + 1 }, (_, index) => index * step);
+}
+
 function drawChart() {
   if (canvas.hidden) return;
   const { width, height } = canvas.getBoundingClientRect();
@@ -109,7 +122,11 @@ function drawChart() {
   context.setTransform(ratio, 0, 0, ratio, 0, 0);
   const plot = { left: 44, top: 13, right: width - 10, bottom: height - 25 };
   const xAt = fraction => plot.left + fraction * (plot.right - plot.left);
-  const yAt = value => plot.bottom - value * (plot.bottom - plot.top) / 100;
+  // 세로축 상한: 위험도 선·현재값·경보 기준선 중 가장 큰 값에 여유를 둔 보기 좋은 값 (10·20·30·40·60·80·100%).
+  // 예전엔 0~100% 고정이라 8~25%에서 움직이는 선이 바닥에 붙었다. 기준선은 항상 축 안에 들어온다 (2026-12-10)
+  const trends = getChartTrends(selected);
+  const yMax = chartTop(trends);
+  const yAt = value => plot.bottom - Math.min(Math.max(value, 0), yMax) * (plot.bottom - plot.top) / yMax;
   const grid = color('--grid');
   const axisText = color('--muted');
   context.textBaseline = 'middle';
@@ -128,7 +145,7 @@ function drawChart() {
 
   context.textAlign = 'right';
   context.fillStyle = axisText;
-  [0, 20, 40, 60, 80, 100].forEach(value => {
+  chartTicks(yMax).forEach(value => {
     const y = yAt(value);
     line(plot.left, y, plot.right, y, grid);
     context.fillText(`${value}%`, plot.left - 8, y);
@@ -145,7 +162,6 @@ function drawChart() {
     context.fillText(label, x, height - 8);
   });
 
-  const trends = getChartTrends(selected);
   const trendsWithHistory = trends.filter(({ values }) => values.length);
 
   // 칸 번호 → 시각·x 위치. 마지막 칸이 기준 시각(오른쪽 끝)이고 칸 간격(slotMinutes)만큼 왼쪽으로 간다.

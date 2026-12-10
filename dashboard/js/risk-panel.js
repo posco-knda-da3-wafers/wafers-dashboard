@@ -46,9 +46,9 @@ function renderReadingState(horizon, module) {
     dots.setAttribute('aria-hidden', 'true');
     for (let step = 0; step < steps; step += 1) dots.append(element('i', step < consec ? 'on' : ''));
     const left = steps - consec;
-    // 발령 조건을 채웠지만 3시간 경보가 이미 유지 중이면 그 경보로 함께 관리한다.
-    const note = left > 0 ? ` · ${left}회 더 넘으면 발령` : state.p1ActiveUntil ? ` · ${HORIZON_HOURS.six}시간 경보로 관리` : '';
-    setStateLine(line, dots, `기준 초과 ${consec}/${steps}회${note}`);
+    // 쉬운 말로 (2026-12-10): '기준 넘음 · 1번 더 넘으면 경보' / 조건을 채웠는데 3시간 경보가 이미 유지 중이면 '3시간 경보에 포함'
+    const note = left > 0 ? ` · ${left}번 더 넘으면 경보` : state.p1ActiveUntil ? ` · ${HORIZON_HOURS.six}시간 경보에 포함` : '';
+    setStateLine(line, dots, `기준 넘음${left > 0 ? '' : ` (${steps}번 연속)`}${note}`);
     line.title = `${steps}회 연속으로 기준을 넘으면 경보가 발령됩니다.`;
   } else {
     setStateLine(line, '기준 미만');
@@ -76,8 +76,7 @@ function updateReading(horizon, value) {
   setReading(`risk-${horizon}`, value);
   const trigger = byId(`evidence-trigger-${horizon}`);
   const available = Number.isFinite(value);
-  const hasFactors = factorsFor(selected, horizon).factors.length > 0;
-  trigger.querySelector('.risk-hint').textContent = hasFactors ? '근거 보기' : '근거 보기 · 요인 없음';   // 열기 전에 요인 유무를 알림
+  trigger.querySelector('.risk-hint').textContent = '근거 보기';   // '· 요인 없음' 꼬리말은 뺐다 (요인이 없으면 근거 창 안에서 한 줄로 안내 · 2026-12-10)
   trigger.disabled = !available;
   if (available) trigger.setAttribute('aria-describedby', 'trend-prediction');
   else trigger.removeAttribute('aria-describedby');
@@ -146,11 +145,15 @@ function renderRiskBrief(module) {
   const alarmText = byId('risk-brief-alarm');
   alarmText.replaceChildren();
   const firedAt = Date.parse(alarm?.firedAt ?? '');
+  // 경보 줄은 '얼마나 지났나'와 경보 번호만 (날짜·당시 위험도는 추이 머리줄·조치 기록에 있으므로 반복하지 않는다 · 2026-12-10)
+  const ruleName = isRuleAlarm(alarm) ? ` · 고압 재가동 규칙${alarm.rule ? ` ${alarm.rule}` : ''}` : '';   // 고압 규칙 경보: 규칙 이름만
   if (alarm && Number.isFinite(firedAt)) {
     alarmText.append(element('strong', null, `발령 후 ${elapsedText(snapshotAt - firedAt)} 경과`),
-      element('div', 'muted', `${alarm.id != null ? `경보 #${alarm.id} · ` : ''}${stampText(firedAt)} 발령${isRuleAlarm(alarm)
-        ? ` · 고압 재가동 규칙${alarm.rule ? ` ${alarm.rule}` : ''}`                                           // 고압 규칙 경보: 확률(%) 없이 규칙 이름만
-        : Number.isFinite(alarm.six) ? ` · 당시 ${alarmHorizonText(alarm)} ${riskText(alarm.six)}` : ''}`));   // P2 경보면 '당시 12시간'
+      element('div', 'muted', `${alarm.id != null ? `경보 #${alarm.id} · ` : ''}${clockText(alarm.firedAt) ?? ''} 발령${ruleName}`));
+  } else if (alarm) {
+    // 발령 시각이 비었거나 날짜가 아니어도 경보는 있다 → 추이 쪽 '경보 발령'과 같게 '경보 발령 중'으로 (예전: '활성 경보 없음')
+    alarmText.append(element('strong', null, '경보 발령 중'),
+      element('div', 'muted', `${alarm.id != null ? `경보 #${alarm.id}` : '발령 시각 미상'}${ruleName}`));
   } else if (module?.status === 'idle') {
     alarmText.append(element('span', 'muted', serverMode ? '30분 이상 비가동 · 경보 판단 보류' : '비가동 · 경보 판단 보류'));
   } else {

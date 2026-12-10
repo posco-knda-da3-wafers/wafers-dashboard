@@ -14,9 +14,11 @@ function evidenceValueText(name, value) {
   const number = Number(value);
   if (value === null || value === undefined || !Number.isFinite(number)) return '';
   if (name.includes('로그')) return '';
-  if (/경과시간|식각시간/.test(name)) return number >= 48 ? `${Math.round(number / 24)}일` : `${number.toFixed(1)}시간`;
+  // 이름에 '시간'이 들어간 요인(경과시간·식각시간·연속 가동 시간 등)은 시간 단위로 읽는다
+  if (/경과시간|식각시간|시간$/.test(name)) return number >= 48 ? `${Math.round(number / 24)}일` : `${Number(number.toFixed(1))}시간`;
   if (name.includes('횟수')) return `${Math.round(number)}회`;
-  return String(Number(number.toFixed(2)));
+  // 단위를 모르는 값은 숫자만 덩그러니 두지 않고 '입력값'이라고 밝힌다 (뜻은 마우스 설명에 · 2026-12-10)
+  return `입력값 ${Number(number.toFixed(2))}`;
 }
 
 // 요인 한 줄: ▲/▼ · 이름(+값) · 기여 막대 · 비중. 비중이 없는 예시 요인은 막대 없이 이름만
@@ -29,7 +31,11 @@ function evidenceRow([direction, name, detail, , meta]) {
   arrow.setAttribute('aria-hidden', 'true');
   const label = element('span', 'evidence-row-name', name);
   const valueText = evidenceValueText(name, meta?.value);
-  if (valueText) label.append(element('small', null, valueText));
+  if (valueText) {
+    const small = element('small', null, valueText);
+    if (valueText.startsWith('입력값')) small.title = '모델에 들어간 이 요인의 값 (원래 단위)';
+    label.append(small);
+  }
   const hidden = element('span', 'sr-only', up ? '위험 증가' : '위험 감소');
   row.append(arrow, hidden, label);
   if (Number.isFinite(meta?.share)) {
@@ -90,7 +96,7 @@ function openEvidence(horizon, trigger) {
   const note = byId('evidence-example-note');
   const serverMode = isServerMode();
   note.textContent = serverMode
-    ? (factors.length ? '서버 경보 상세(/api/alarms)의 부위별 비중과 요인입니다.' : '서버는 경보가 발령된 시점에만 기여 요인을 줍니다. 지금 이 모듈은 경보가 없어 표시할 요인이 없습니다.')
+    ? (factors.length ? '경보 상세 기준 부위별 비중과 요인입니다.' : '서버는 경보가 발령된 시점에만 기여 요인을 줍니다. 지금 이 모듈은 경보가 없어 표시할 요인이 없습니다.')
     : ownFactors ? '요인과 방향은 화면 확인용 예시입니다.'
     : factors.length ? '정상 모듈에 공통으로 적용한 예시 설명입니다.'
     : '이 예측 구간에 등록된 예시 요인이 없습니다.';

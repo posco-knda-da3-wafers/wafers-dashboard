@@ -44,7 +44,10 @@ function arrangeDashboard() {
 }
 
 function renderBoard() {
-  ['attention', 'work', 'total', 'normal', 'watch', 'priority'].forEach(status => {
+  // 서버 데이터에는 작업지시 정보가 없어 '미완료 작업'이 늘 0건이 된다 → 서버 모드에서는 칸을 숨긴다 (예시 모드만 표시 · 2026-12-10)
+  const withWork = !isServerMode();
+  byId('summary').classList.toggle('is-five', !withWork);
+  ['attention', 'work', 'total', 'normal', 'watch', 'priority'].filter(status => withWork || status !== 'work').forEach(status => {
     const label = statusLabels[status];
     const count = demo.modules.filter(module => matchesFilter(module, status)).length;
     if (status === 'priority') byId('priority-count').textContent = count;
@@ -133,7 +136,8 @@ function renderSnapshot() {
   const snapshotTime = kstTime.format(snapshotAt);
   const headerSnapshotTime = byId('header-snapshot-time');
   headerSnapshotTime.dateTime = demo.snapshot;
-  headerSnapshotTime.textContent = snapshotTime;
+  // 헤더 하나에 날짜(월.일)와 시각을 함께 적고, 제목줄의 '데이터 기준일'은 숨긴다 (기준 시각 반복 줄이기 · 2026-12-10)
+  headerSnapshotTime.textContent = `${kstDate.format(snapshotAt).slice(5).replace('-', '.')} ${snapshotTime}`;
   const trendPredictionTime = byId('trend-prediction-time');
   trendPredictionTime.dateTime = demo.snapshot;
   trendPredictionTime.textContent = snapshotTime;

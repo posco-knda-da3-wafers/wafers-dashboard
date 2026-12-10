@@ -185,23 +185,44 @@ function richText(parts) {
   return span;
 }
 
+// ===== 화면 예측 구간 이름 맞추기 (E1 · 2026-12-10) =====
+// 운영 모델이 6·24시간이면 화면의 '향후 3시간·3시간 기준' 이름을 6·24시간으로 바꾼다 (값은 서버 p1·p2 그대로, 이름만).
+// HORIZON_HOURS·horizonLabels(board-utils.js·board-data.js)를 고치고 고정 글자(index.html)를 바꾼 뒤 화면을 다시 그린다.
+function applyScreenHorizons(short, long) {
+  if (!Number.isFinite(short) || !Number.isFinite(long)) return;
+  if (HORIZON_HOURS.six === short && HORIZON_HOURS.day === long) return;
+  HORIZON_HOURS.six = short;
+  HORIZON_HOURS.day = long;
+  horizonLabels.six = `향후 ${short}시간`;
+  horizonLabels.day = `향후 ${long}시간`;
+  // ⓘ 단추가 붙어 있을 수 있으므로 첫 글자 마디만 바꾼다
+  const setLead = (el, text) => {
+    const textNode = el && [...el.childNodes].find(child => child.nodeType === Node.TEXT_NODE && child.nodeValue.trim());
+    if (textNode) textNode.nodeValue = text; else if (el) el.prepend(text);
+  };
+  setLead(document.querySelector('.reading.series-six dt'), horizonLabels.six);
+  setLead(document.querySelector('.reading.series-day dt'), horizonLabels.day);
+  setLead(document.querySelector('.risk-brief-now .risk-brief-label'), `현재 ${short}시간 위험도`);
+  setTimeout(() => window.wafersBoard?.refresh?.(), 0);   // 기준선 이름·경보 문구 다시 그리기 (처음 그릴 때는 아직 없어도 됨)
+}
+
 // ===== 성능 카드 4개 =====
 function renderModelPerf() {
   const entry = modelCatalogEntry();
   const m = modelMetrics();
   const box = byId('model-kpis');
   const scope = byId('model-perf-scope');
+  const perfSection = box.closest('section');
   if (!m) {
-    // 서버 목록에 값이 없거나 목록에 없는 버전: 다른 모델 숫자나 임의 값으로 채우지 않는다
-    box.replaceChildren(element('p', 'model-empty', modelRegistry
-      ? '서버에 이 버전의 성능 정보가 없습니다 (DB 평가 지표가 비어 있음).'
-      : '이 버전의 성능 정보는 아직 화면에 등록되지 않았습니다.'));
+    // 서버 목록에 값이 없거나 목록에 없는 버전: 다른 모델 숫자로 채우지 않고 '성능' 묶음을 통째로 숨긴다 (예전: '성능 정보가 없습니다' 문구 · 2026-12-10)
+    box.replaceChildren();
     scope.textContent = '';
-    // 창 맨 아래 출처 문구도 서버 목록 기준으로 맞춘다 (성능 칸이 비어도 예전 '고정 값' 문구가 남지 않게)
+    if (perfSection) perfSection.hidden = true;
     const emptyFoot = document.querySelector('#model-dialog .model-footnote');
-    if (emptyFoot && modelRegistry) emptyFoot.textContent = '버전·예측 구간·경보 기준값·판정은 서버(/api/v1/models) 값입니다. 서버에 성능 지표가 없어 성능은 비워 둡니다.';
+    if (emptyFoot && modelRegistry) emptyFoot.textContent = '버전·예측 구간·경보 기준값·판정은 서버 모델 목록 값입니다.';
     return;
   }
+  if (perfSection) perfSection.hidden = false;
   // 서버 값이 일부 비어 있으면 그 카드만 '—'
   const pct = value => (Number.isFinite(value) ? `${(value * 100).toFixed(1)}%` : '—');
   const fix = (value, digits) => (Number.isFinite(value) ? value.toFixed(digits) : '—');
@@ -219,7 +240,8 @@ function renderModelPerf() {
     // 용어는 '중앙값'으로 통일 (DB 지표 이름 lead_median_hours). 출처 확인 전이면 같은 줄에 '출처 확인 중'을 함께 적는다
     ['leadHours', '미리 알린 시간', withUnit(m.leadHours, 1, '', '시간'), `경보부터 고장까지 중앙값${unverified.has('leadHours') ? ' · 출처 확인 중' : ''}`]
   ];
-  box.replaceChildren(...cards.map(([key, name, value, note]) => {
+  // 값이 없는 카드('—')는 숨긴다 (예: 서버 목록에 출동 적중률이 없을 때 · 2026-12-10)
+  box.replaceChildren(...cards.filter(([, , value]) => value !== '—').map(([key, name, value, note]) => {
     const card = element('div', 'model-kpi');
     const title = element('span', null, name);
     if (unverified.has(key)) {
@@ -233,12 +255,12 @@ function renderModelPerf() {
   }));
   // 출처: DB 성능 기록이면 그렇다고 적고, 고정값이면 평가 범위만 적는다
   const window_ = evalWindowText(registryModel(resolveModel().version));
-  const basis = m.source === 'registry' ? `서버 판정 평가 구간${window_ ? `(${window_})` : ''} · 장비 20대` : m.source === 'db' ? 'DB 성능 기록(시험 구간 70~100% · 장비 20대)' : (entry?.evalScope.split(' · ').slice(0, 3).join(' · ') ?? '');
+  const basis = m.source === 'registry' ? `${window_ ? `시험 구간 ${window_}` : '시험 구간'} · 장비 20대` : m.source === 'db' ? 'DB 성능 기록(시험 구간 70~100% · 장비 20대)' : (entry?.evalScope.split(' · ').slice(0, 3).join(' · ') ?? '');
   const estimatedShown = [...estimated].some(key => m[`${key}Counts`]);   // '약 n건' 이 실제로 화면에 나왔는지
   scope.textContent = `${basis} 기준 · 고장을 놓치지 않는 쪽(포착률)을 우선해 기준을 정했습니다.${unverified.size ? ' ‘확인 중’ 표시 값은 출처를 확인하고 있습니다.' : ''}${estimatedShown ? ' ‘약’ 건수는 비율로 계산한 값입니다.' : ''}`;
   // 창 맨 아래 출처 문구: 성능을 DB 에서 받았는지 고정값인지에 맞춘다
   const footnote = document.querySelector('#model-dialog .model-footnote');
-  if (footnote) footnote.textContent = m.source === 'registry' ? '버전·예측 구간·경보 기준값·성능·판정은 서버(/api/v1/models) 값, 구성은 버전별 고정 값입니다.' : m.source === 'db' ? '버전·경보 기준값과 성능은 서버(DB) 값, 구성은 버전별 고정 값입니다.' : '버전·경보 기준값은 서버(DB) 값, 성능·구성은 버전별 고정 값입니다.';
+  if (footnote) footnote.textContent = m.source === 'registry' ? '버전·예측 구간·경보 기준값·성능·판정은 서버 모델 목록 값, 구성은 버전별 고정 값입니다.' : m.source === 'db' ? '버전·경보 기준값과 성능은 서버(DB) 값, 구성은 버전별 고정 값입니다.' : '버전·경보 기준값은 서버(DB) 값, 성능·구성은 버전별 고정 값입니다.';
 }
 
 // ===== 지금 쓰는 모델 · 경보 기준 · 상세 =====
@@ -247,14 +269,16 @@ function renderModelInfo() {
   const model = demo.model;
   const resolved = resolveModel();
   const entry = resolved.entry;
-  model.version = resolved.version ?? '확인 불가';            // 헤더·창에 보일 버전 (DB 버전 이름 기준)
+  model.version = resolved.version ?? '';   // 헤더·창에 보일 버전. 판별 못 하면 '확인 불가' 대신 비워 둔다 (헤더는 '모델'만 · 2026-12-10)
   const [short, long] = modelHorizons();
+  applyScreenHorizons(short, long);   // 6·24시간 모델이면 화면 위험도·기준 이름도 6·24시간으로 (E1)
   const minutes = model.debounceSteps * model.stepMinutes;   // 연속 판정에 걸리는 시간 (분)
   byId('header-model-version').textContent = model.version;
 
   // 지금 쓰는 모델: 한글 이름(고정) · DB 버전(서버) · 상태
   byId('model-name').textContent = model.name;
   byId('model-version').textContent = model.version;
+  byId('model-version').hidden = !model.version;
   const listed = registryModel(resolved.version);   // 서버 목록의 이 버전 줄 (없으면 null)
   const isActive = typeof listed?.is_active === 'boolean' ? listed.is_active : model.isActive;
   byId('model-state').textContent = isActive ? '운영 중' : '비활성';
@@ -262,22 +286,20 @@ function renderModelInfo() {
   // 버전이 화면 문구와 다른 예측 구간이거나 목록에 없으면 한 줄 알린다
   const notice = byId('model-notice');
   notice.hidden = true;
-  notice.classList?.remove('is-info');   // 회색 안내(기록 없는 설비) 표시는 매번 지우고 다시 정한다
-  if (resolved.how === 'unknown') {
-    notice.textContent = '서버 기준값과 맞는 모델 정보를 찾지 못해 버전·성능을 비워 둡니다.';
-    notice.hidden = false;
-  } else if (!entry && !listed) {
-    notice.textContent = '이 버전의 구성·성능 정보가 화면에 등록되지 않아 일부 값을 비워 둡니다.';
-    notice.hidden = false;
-  } else if ([short, long].join() !== SCREEN_HORIZONS.join()) {
-    notice.textContent = `이 버전은 ${short}시간·${long}시간 예측 모델입니다. 화면의 '${SCREEN_HORIZONS[0]}시간·${SCREEN_HORIZONS[1]}시간' 문구와 예측 구간이 다릅니다.`;
+  notice.classList?.remove('is-info');
+  // '정보를 찾지 못했다·비워 둔다' 류 안내는 띄우지 않는다 (빈 값은 해당 칸을 숨겨 처리 · 2026-12-10).
+  // 화면 기준(3·12시간)과 다른 예측 구간 버전이면 사실만 회색 한 줄로 (화면 이름도 그 구간으로 바뀌었음을 알림)
+  if ([short, long].join() !== SCREEN_HORIZONS.join()) {
+    notice.textContent = `${short}시간·${long}시간 예측 버전입니다. 화면의 위험도와 기준도 ${short}시간·${long}시간 기준으로 표시합니다.`;
+    notice.classList?.add('is-info');
     notice.hidden = false;
   }
   // 설비별 버전 안내 (서버 active_tools · available_tools · tool_count)
   //  - active_tools    : 이 시점에 이 버전 예측 기록이 있는 설비 수
   //  - available_tools : 이 시점에 예측 기록이 있는 설비 수 (버전 무관)
   //  - tool_count      : 전체 설비 수
-  // 기록이 아직 없는 설비(재생 초반 등)는 '다른 버전'이 아니므로 경고하지 않고, 기록이 있는데 다른 버전인 설비가 있을 때만 노란 경고를 띄운다.
+  // 기록이 아직 없는 설비(재생 초반 등)는 '다른 버전'이 아니므로 아무 안내도 띄우지 않고, 기록이 있는데 다른 버전인 설비가 있을 때만 노란 경고를 띄운다.
+  // (기록 있는 설비 수는 상세 보기 버전 표의 '(기록 n/전체)'에서만 보여 준다 · 2026-12-10 팝업 첫 화면 회색 안내 삭제)
   const activeTools = num(listed?.active_tools);
   const availableTools = num(listed?.available_tools);
   const toolCount = num(listed?.tool_count);
@@ -287,11 +309,7 @@ function renderModelInfo() {
     if (activeTools > 0 && activeTools < withData) {
       const mixed = `기록이 있는 설비 ${withData}대 중 ${activeTools}대가 이 버전을 쓰고, 나머지 ${withData - activeTools}대는 다른 버전 값입니다.`;
       notice.textContent = notice.hidden ? mixed : `${notice.textContent} ${mixed}`;
-      notice.hidden = false;
-    } else if (notice.hidden && availableTools !== null && availableTools < toolCount) {
-      // 다른 경고가 없을 때만 회색 한 줄로 알린다 (경고가 아니라 이 시점 데이터 범위 안내)
-      notice.textContent = `이 시점에 예측 기록이 있는 설비는 ${toolCount}대 중 ${availableTools}대입니다. 나머지 설비는 아직 기록이 없습니다.`;
-      notice.classList?.add('is-info');
+      notice.classList?.remove('is-info');   // 실제 버전이 섞였을 때는 노란 경고로
       notice.hidden = false;
     }
   }
@@ -317,26 +335,35 @@ function renderModelInfo() {
   // 상세 보기: 판정 세부 · 모델 구성
   const exact = exactThresholds();
   fillFacts(byId('model-detail-rules'), [
-    ['정밀 기준값', element('span', 'mono', `${short}시간 ${exact.six} · ${long}시간 ${exact.day}`)],
-    ['오경보 예산', entry?.falseAlarmBudget ?? '—'],
-    [`${long}시간 → ${short}시간 승격`, model.p1Escalation ? `사용 (관찰 중 ${short}시간 기준을 넘으면 우선 점검으로)` : '사용 안 함'],
+    // 상세 용어는 쉬운 말로 (2026-12-10): 정밀 기준값 → 경보 기준값(원값), 오경보 예산 → 오경보 허용치, 승격 → 관찰에서 우선 점검으로 올림
+    ['경보 기준값(원값)', element('span', 'mono', `${short}시간 ${exact.six} · ${long}시간 ${exact.day}`)],
+    ...(entry?.falseAlarmBudget ? [['오경보 허용치', entry.falseAlarmBudget]] : []),
+    ['관찰 → 우선 점검', model.p1Escalation ? `관찰 중 ${short}시간 기준을 넘으면 우선 점검으로 올림` : '사용 안 함'],
     ['고압 재가동 규칙', model.pressureRules.join(' · ')]
   ]);
   const f2 = modelMetrics()?.f2;
-  const dbName = listed?.display_name ?? modelServer?.active?.model_name ?? null;
+  // 표시 이름의 '(6h·24h)' 약어는 '· 6·24시간'으로 풀어 쓴다 (버전 표와 같은 표기 · 2026-12-10)
+  const dbName = (listed?.display_name ?? modelServer?.active?.model_name ?? null)?.replace(/\s*\((\d+)h·(\d+)h\)\s*$/, ' · $1·$2시간') ?? null;
   // 승격 판정 (서버 gate_verdict · gate.reason)
-  const verdict = listed ? ({ promote: '통과', hold: '보류(거절)' }[listed.gate_verdict] ?? (listed.gate_verdict || '판정 없음')) + (listed.gate?.reason ? ` · ${listed.gate.reason}` : '') : null;
-  const howText = { registry: '서버 모델 목록의 운영 버전 (/api/v1/models active_version)', db: 'DB models 테이블', api: '서버 예측 응답의 버전 이름 (model_version)', tools: '서버 설비 목록 응답의 버전 이름 (/api/tools model_version)', threshold: '경보 기준값으로 판별 (서버가 버전 이름을 주지 않음)', example: '예시 데이터', unknown: '확인 불가' }[resolved.how];
+  // 재학습 판정: 버전 표의 '판정' 칸과 같은 말(통과·거절·기준)로 맞춘다 (예전 '보류(거절)'·'판정 없음')
+  const verdict = listed ? ({ promote: '통과', hold: '거절' }[listed.gate_verdict] ?? '기준 버전') + (listed.gate?.reason ? ` · ${listed.gate.reason}` : '') : null;
+  // 버전을 어디서 읽었는지: API 경로·필드 이름 없이 출처만 (판별 못 했으면 줄을 뺀다)
+  const howText = { registry: '서버 모델 목록', db: '서버 DB 모델 정보', api: '서버 예측 응답', tools: '서버 설비 목록', threshold: '경보 기준값으로 판별', example: '예시 데이터' }[resolved.how];
+  const statusText = { active: '운영', archived: '보관', rejected: '거절', candidate: '후보' }[listed?.status] ?? listed?.status;
+  const evalText = evalWindowText(listed);
+  // 값이 없는 줄은 '—'로 남기지 않고 뺀다
   fillFacts(byId('model-detail-config'), [
-    ['버전 확인 방법', howText],
-    ...(dbName ? [['DB 모델 이름', element('span', 'mono', dbName)]] : []),   // 서버 목록 display_name, 없으면 DB models.model_name
-    ...(verdict ? [['승격 판정', verdict]] : []),
-    ...(listed?.status ? [['등록 상태', listed.status]] : []),
-    ['F2 점수', Number.isFinite(f2) ? `${f2.toFixed(3)} (포착률에 무게를 둔 종합 점수, 0~1)` : '—'],
-    ['모델 구성', entry?.structure ?? '—'],
-    ['입력 피처', entry?.features ?? '—'],
-    ['평가 데이터', evalWindowText(listed) ?? entry?.evalScope ?? '—']
+    ...(howText ? [['버전 출처', howText]] : []),
+    ...(dbName ? [['등록 이름', element('span', 'mono', dbName)]] : []),   // 서버 목록 display_name, 없으면 DB models.model_name
+    ...(verdict ? [['재학습 판정', verdict]] : []),
+    ...(statusText ? [['등록 상태', statusText]] : []),
+    ...(Number.isFinite(f2) ? [['F2 점수', `${f2.toFixed(3)} (포착률에 무게를 둔 종합 점수, 0~1)`]] : []),
+    ...(entry?.structure ? [['모델 구성', entry.structure]] : []),
+    ...(entry?.features ? [['입력 항목', entry.features]] : []),
+    ...((evalText || entry?.evalScope) ? [['평가 데이터', evalText ? `시험 구간 ${evalText}` : entry.evalScope]] : [])
   ]);
+  // 채울 줄이 하나도 없으면(버전 판별 실패 등) 제목만 남지 않게 묶음을 숨긴다
+  byId('model-detail-config').parentElement.hidden = !byId('model-detail-config').children.length;
 }
 
 const modelDialog = byId('model-dialog');
