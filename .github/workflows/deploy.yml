@@ -32,6 +32,9 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    # EC2 접속 Secrets 는 production Environment 에만 있다 (보호 브랜치 main·develop 실행에서만 읽힘).
+    # 다른 브랜치에 push 한 워크플로는 이 Environment 를 쓸 수 없어 키를 꺼낼 수 없다.
+    environment: production
     steps:
       # 수동 실행은 브랜치를 고를 수 있으므로 main 이 아닌 브랜치가 운영에 올라가지 않게 막는다
       - name: 배포 브랜치 확인 (main 만 허용)

@@ -22,7 +22,7 @@ jobs:
       DASHBOARD_PORT: "8080"
       BASE: http://127.0.0.1:8080
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # docker-compose.yml 이 wafers-net 을 external 로 쓰므로 core 대신 미리 만든다
       - name: 공유 네트워크 생성 (wafers-net)
@@ -38,7 +38,7 @@ jobs:
             -v "$PWD/deploy/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro" \
             nginx:1.27-alpine nginx -t
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "20"
 

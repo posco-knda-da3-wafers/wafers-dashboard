@@ -11,24 +11,21 @@
 const SCREEN_HORIZONS = [3, 12];
 
 const MODEL_CATALOG = {
-  // 3시간·12시간 모델 (wafers-core origin/develop PR #36). 버전 이름은 ml/scripts/04_export_for_db.py 기본값
+  // 3시간·12시간 모델 = 운영 기준 버전 (wafers-core 10단계: 01_train 재학습 → 릴리스 cooling_3h12h_v1.0).
+  // 출처: wafers-core outputs/eval_3h12h.json (02_evaluate.py --with-ci, all_20_tools · P1_OR_P2, 시험 70~100%)
   'cooling_3h12h_v1.0': {
     horizons: [3, 12],
-    thresholdExact: { six: '0.081336', day: '0.127950' },                 // ml/scripts/config.py 운영점 FA_2.0
-    falseAlarmBudget: '3시간 주 1.07회 · 12시간 주 2.0회 (장비당)',        // config FA_2.0 (1.0667 / 2.0)
+    thresholdExact: { six: '0.081336', day: '0.127950' },                 // manifest thr_p1·thr_p2 (55~70% 보정, 운영점 FA_2.0)
+    falseAlarmBudget: '3시간 주 1.07회 · 12시간 주 2.0회 (장비당) · 재학습 승격 상한 주 2.0회',   // manifest cal_fa_wk_p1·p2
     metrics: {
-      recall: 0.731, recallCounts: [125, 171],      // ml/mlops/policy.py offline_benchmark(3,12). 125 = 171 × 0.731 계산값
-      precision: 0.293, precisionCounts: [165, 564], // 564건 = 04_export_for_db.py 발령 경보 수. 165건·29.3%는 wafers-core 에서 출처 못 찾음 (대시보드 커밋 ebbedb3 값)
-      faPerWeek: 1.68, faTarget: 2.0,                // policy.py · 승격 게이트 상한 2.0/주
-      leadHours: 5.65,                               // 출처 못 찾음 (대시보드 커밋 ebbedb3 값)
-      f2: 0.562                                      // policy.py
+      recall: 0.731, recallCounts: [125, 171],      // 관측 고장 171건 중 새 경보 89 + 켜진 경보 36
+      precision: 0.292, precisionCounts: [165, 565], // 출동 565건 중 실제 고장을 덮은 165건 (dispatch_hit_rate)
+      faPerWeek: 1.68, faTarget: 2.0,                // fa_per_tool_week · 보정 목표 2.0/주
+      leadHours: 5.65,                               // median_lead_hours
+      f2: 0.562
     },
-    // 출처를 아직 찾지 못한 값 (wafers-core 에서 확인 전). 화면 카드에 '확인 중' 표시를 붙인다. 출처를 확인하면 이 목록에서 뺀다
-    unverified: ['precision', 'leadHours'],
-    // 건수를 비율로 거꾸로 계산한 항목 (확정 집계 건수가 아님). 화면에 '약 n건'으로 적는다. 실제 집계 건수를 받으면 이 목록에서 뺀다
-    estimatedCounts: ['recall'],                    // 125 = 171 × 0.731
     evalScope: '시험 구간 70~100% · 장비 20대 · 약 4.5개월 · 12시간 관측 창 고장 171건 · 사건·출동 단위 집계',
-    structure: 'LightGBM·XGBoost·CatBoost 앙상블 · 3시간·12시간 합계 18모델 (약 3.7MB)',
+    structure: 'LightGBM·XGBoost·CatBoost 앙상블 · 3시간·12시간 합계 18모델',
     features: '18개 (고장 이력 8 · 센서·정비 10)'
   },
   // 6시간·24시간 재학습 1차본 (GitHub Release model-d0_unweighted_v1.1, 2026-12-10 retrain.yml 로 EC2 DB 적재)
@@ -50,7 +47,7 @@ const MODEL_CATALOG = {
     structure: 'LightGBM·XGBoost·CatBoost 앙상블 · 6시간·24시간 합계 18모델 (학습 컷 80%, 기존 트리 수·가중치 고정)',
     features: '18개 (고장 이력 8 · 센서·정비 10)'
   },
-  // 6시간·24시간 모델 (현재 DB 적재본: db/sql/models.sql 이 outputs/models/final_ensemble_manifest.json 을 이 이름으로 넣음)
+  // 6시간·24시간 모델 (이전 운영 기준. EC2 는 cooling_3h12h_v1.0 으로 교체 예정, 비교용으로 남김)
   'd0_unweighted_v1.0': {
     horizons: [6, 24],
     thresholdExact: { six: '0.180233', day: '0.273669' },                 // manifest thresholds
