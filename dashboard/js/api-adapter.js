@@ -414,6 +414,7 @@
     const rawP1 = prediction.thr_p1 == null ? NaN : Number(prediction.thr_p1);
     const rawP2 = prediction.thr_p2 == null ? NaN : Number(prediction.thr_p2);
     module.rawLimits = Number.isFinite(rawP1) && Number.isFinite(rawP2) ? { six: rawP1, day: rawP2 } : null;
+    module.modelVersion = prediction.model_version ?? null;   // 이 시점 활성 버전 이름 (wafers-core 예측 응답 model_version)
   }
 
   // 조치 기록 줄: 추이 구간의 경보 + 활성 경보 + 정비 기록
@@ -504,6 +505,8 @@
     Object.keys(demoFactors).forEach(key => delete demoFactors[key]);   // 예시 요인은 서버 모드에서 쓰지 않음
     applyLimits(modules);
     if (toolsBody.model_version) demo.model.version = toolsBody.model_version;
+    // /api/tools 가 준 버전 이름은 따로 둔다 (model-info.js 가 demo.model.version 을 화면 표시값으로 덮어쓰므로). 없으면 null
+    demo.model.toolsVersion = toolsBody.model_version ?? null;
     modules.forEach(module => {
       buildHistory(module);
       applyAlarmDetail(module);

@@ -142,9 +142,17 @@
       const result = await request('/api/v1/models' + (minutes === null ? '' : `?replay_minutes=${minutes}`));
       if (!Array.isArray(result.models)) throw new Error('응답에 models 가 없음');
       render(result, true);
+      publish(result);
     } catch (error) {
       render(null, false, error.message);
+      publish(null);
     }
+  }
+
+  // 받은 모델 목록을 모델 정보 창(model-info.js)과 나눠 쓴다. 실패하면 null → 창은 고정 목록(model-catalog.js)을 예비로 쓴다
+  function publish(result) {
+    window.wafersModelRegistry = result;
+    document.dispatchEvent(new CustomEvent('wafers-models:ready', { detail: result }));
   }
 
   function confirmActivation(model, kind) {
