@@ -1,21 +1,22 @@
 /*
- * dashboard/index.html의 '예측 모델 정보' 창(#model-dialog) 안 모델 버전·승격 게이트·롤백 표.
+ * dashboard/index.html의 '예측 모델 정보' 창(#model-dialog) 안 모델 버전 표 · 전환/롤백/강제 전환 (PostgreSQL 레지스트리).
  * dashboard/css/mlops-panel.css와 dashboard/js/mlops-panel.js 연결 2줄로 붙인다.
- * 조회는 proxy/readonly_proxy.py(:8001), 인증 제어는 legacy/app/dashboard_server.py(:8774)를 사용한다.
+ * - 조회: GET /api/v1/models?replay_minutes=<재생 시각> (core api/app/routers/mlops.py)
+ * - 전환: POST /api/v1/models/{버전}/activate { replay_minutes, reason, force }
+ *   → 재생 시각의 다음 순간부터 설비별 교대 기록(model_deployments)이 바뀐다. 그 이전 그래프는 그대로, 이후는 새 버전 값.
+ *   전환 토큰은 화면에 없다. 배포 Nginx 가 서버 환경변수로 붙인다(deploy/nginx.conf.template).
+ * - 쓰기는 같은 출처(배포 Nginx·로컬 compose)이고 core 가 control_enabled=true 일 때만. :8001 읽기 중계·다른 출처는 조회 전용.
+ * - 전환 뒤에는 api-adapter.js 의 reloadAfterModelChange() 로 화면 전체를 새 교대 기록으로 다시 받는다.
  * 헤더 아래 운영 지표 줄(.mlops-strip)은 2026-12-08 화면에서 뺐다. 원본은 legacy/removed-cards/mlops-strip/ 참고.
- * 배포(Nginx)에서는 같은 출처로 조회만 하고 전환·롤백은 잠근다.
- * 상태판·다음 조치 카드 구조를 보존하기 위해 #model-dialog 안에만 내용을 넣는다.
- * 파일 레지스트리 제어이며 PostgreSQL 실쓰기·상시 추론 워커 교체와는 구분한다.
  */
 (() => {
   'use strict';
   const params = new URLSearchParams(location.search);
-  // ?api_base=가 우선이다. 제어 서버(:8774)·배포(Nginx, 포트 없는 http 출처)에서는 같은 출처,
-  // 그 밖(file://·포트 지정 로컬)은 읽기 전용 :8001이 기본이다. 배포 판정은 api-adapter.js 와 같다.
+  // ?api_base=가 우선이다. 배포(Nginx, 포트 없는 http 출처)에서는 같은 출처, 그 밖(file://·포트 지정 로컬)은 읽기 전용 :8001.
+  // 배포 판정은 api-adapter.js 와 같다.
   const localHost = host => ['127.0.0.1', 'localhost', '[::1]'].includes(host);
-  const controlServer = localHost(location.hostname) && location.port === '8774';
   const servedByDeploy = /^https?:$/.test(location.protocol) && !(localHost(location.hostname) && location.port !== '');
-  const defaultBase = controlServer || servedByDeploy ? location.origin : 'http://127.0.0.1:8001';
+  const defaultBase = servedByDeploy ? location.origin : 'http://127.0.0.1:8001';
   let base;
   try {
     base = new URL(params.get('api_base') || defaultBase, location.href);
@@ -24,155 +25,199 @@
     base.pathname = base.pathname.replace(/\/$/, '');
   } catch { return; }
   const proxyReadOnly = localHost(base.hostname) && base.port === '8001';
-  // 배포 Nginx 는 GET만 전달하므로 같은 출처여도 조회 전용이다.
-  const deployReadOnly = servedByDeploy && base.origin === location.origin;
-  const readOnly = proxyReadOnly || deployReadOnly;
-  // 출처가 다른 주소는 조회만 한다. 같은 출처여도 :8001 중계는 쓰기를 허용하지 않는다.
-  const writable = !readOnly && base.origin === location.origin;
-  let live = false, busy = false, models = [], panel, notice, workflowToken;
-  const fixed = (value, digits = 2) => typeof value === 'number' && Number.isFinite(value)
-    ? value.toFixed(digits) : '—';
-  const percent = value => typeof value === 'number' && Number.isFinite(value)
-    ? fixed(value * 100, 1) + '%' : '—';
+  // 같은 출처일 때만 쓴다 (다른 출처는 CORS·토큰 문제로 조회만). :8001 중계는 GET 만 전달한다.
+  const sameOrigin = /^https?:$/.test(location.protocol) && base.origin === location.origin;
+  let live = false, busy = false, controlEnabled = false, models = [], panel, notice, asOfText = '';
+  const writable = () => sameOrigin && !proxyReadOnly && controlEnabled;
+
+  const fixed = (value, digits = 2) => typeof value === 'number' && Number.isFinite(value) ? value.toFixed(digits) : '—';
+  const percent = value => typeof value === 'number' && Number.isFinite(value) ? fixed(value * 100, 1) + '%' : '—';
   const node = (tag, text, className) => {
     const el = document.createElement(tag);
     if (text !== undefined) el.textContent = text;
     if (className) el.className = className;
     return el;
   };
+  const replayMinutes = () => {
+    const minutes = window.wafersApi?.minutes;
+    return Number.isInteger(minutes) && minutes >= 0 ? minutes : null;   // null = 마지막 시점
+  };
+
+  const ERRORS = {
+    promotion_gate_rejected: '승격 판정을 통과하지 못한 버전입니다. 사유를 입력해 강제 전환하세요.',
+    reason_required_for_force: '강제 전환에는 사유가 필요합니다.',
+    model_not_available_at_replay: '이 재생 시각에는 아직 학습되지 않은 버전입니다 (미래 모델).',
+    already_active: '이미 이 시각에 운영 중인 버전입니다.',
+    model_version_not_registered: 'DB 에 등록되지 않은 버전입니다.',
+    no_predictions: 'DB 에 예측 데이터가 없습니다.',
+    mlops_control_disabled: '서버에서 모델 전환이 꺼져 있습니다 (core MLOPS_CONTROL_ENABLED).',
+    invalid_control_token: '전환 토큰이 맞지 않습니다 (대시보드·core 의 MLOPS_CONTROL_TOKEN 확인).',
+    invalid_model_version: '버전 이름 형식이 올바르지 않습니다.'
+  };
 
   async function request(path, payload) {
-    // 조회/제어 요청의 대기 시간을 제한한다. 오류는 호출부가 폴백 또는 안내 문구로 처리한다.
+    // 조회/제어 요청의 대기 시간을 제한한다. 오류는 호출부가 안내 문구로 처리한다.
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
+    const timer = setTimeout(() => controller.abort(), payload === undefined ? 8000 : 30000);
     try {
       const response = await fetch(base.href.replace(/\/$/, '') + path, {
-        method: payload === undefined ? 'GET' : 'POST',
+        method: payload === undefined ? 'GET' : 'POST', cache: 'no-store',
         credentials: 'same-origin', signal: controller.signal,
-        headers: payload === undefined ? { Accept: 'application/json' } :
-          { Accept: 'application/json', 'Content-Type': 'application/json',
-            ...(workflowToken ? { 'X-Workflow-Token': workflowToken } : {}) },
+        headers: payload === undefined ? { Accept: 'application/json' } : { Accept: 'application/json', 'Content-Type': 'application/json' },
         body: payload === undefined ? undefined : JSON.stringify(payload)
       });
       let body;
-      try { body = await response.json(); } catch { throw new Error('응답 형식을 확인해 주세요.'); }
+      try { body = await response.json(); } catch { throw new Error(`응답 형식을 확인해 주세요 (${response.status}).`); }
       if (!response.ok) {
-        const messages = {
-          promotion_gate_rejected: '승격 게이트에서 거절한 후보입니다.',
-          already_active: '이미 활성 상태인 버전입니다.',
-          registry_state_changed: '활성 버전이 바뀌었습니다. 목록을 확인해 주세요.',
-          registry_integrity_failed: '무결성 검증에 실패했습니다. 전환을 보류합니다.',
-          sign_in: '제어 서버에 로그인해 주세요.'
-        };
-        throw new Error(messages[body.detail] || `API 요청 실패 (${response.status})`);
+        const detail = typeof body?.detail === 'string' ? body.detail : '';
+        throw new Error(ERRORS[detail] || (response.status === 403 && !detail ? '이 주소에서는 변경할 수 없습니다 (Nginx 차단).' : `API 요청 실패 (${response.status}${detail ? ` · ${detail}` : ''})`));
       }
       return body;
+    } catch (error) {
+      if (error.name === 'AbortError') throw new Error('서버 응답이 늦습니다. 잠시 뒤 다시 시도해 주세요.');
+      throw error;
     } finally { clearTimeout(timer); }
   }
 
-  function render(result, isLive) {
-    // 운영 재생 성적과 고정 오프라인 기준을 구분하고, 미연결 값을 실측값처럼 표시하지 않는다.
+  // 버전 한 줄의 상태·버튼 결정 (서버가 준 can_activate·can_rollback·requires_force·available_tools 를 그대로 따른다)
+  function rowState(model) {
+    const trained = (model.available_tools ?? 0) > 0;
+    if (model.is_active) return { status: '운영 중', action: null, label: '운영 중' };
+    if (!trained) return { status: '학습 전', action: null, label: '학습 전', why: model.blocked_reason || '재생 시각에 아직 학습되지 않은 버전입니다' };
+    if (model.can_rollback) return { status: '직전 운영', action: 'rollback', label: '롤백' };
+    if (model.can_activate) return { status: '후보 (판정 통과)', action: 'activate', label: '전환' };
+    if (model.requires_force) return { status: model.status === 'rejected' ? '판정 거절' : '후보 (미판정)', action: 'force', label: '강제 전환', why: model.blocked_reason };
+    return { status: model.status || '—', action: null, label: '전환 불가', why: model.blocked_reason };
+  }
+
+  function verdictText(model) {
+    if (model.gate_verdict === 'promote') return '통과';
+    if (model.gate_verdict === 'hold') return '거절';
+    return model.cycle === 0 || model.parent_version == null ? '기준' : '미판정';
+  }
+
+  function render(result, isLive, error) {
     live = isLive;
-    models = result.models || [];
+    models = result?.models || [];
+    controlEnabled = Boolean(result?.control_enabled);
     panel.dataset.mode = isLive ? 'live' : 'fallback';
-    const scope = panel.querySelector('[data-scope]');
-    scope.textContent = isLive
-      ? '버전별 성적: 80~100% 운영 재생 평가. 고정 오프라인 기준(70~100%)과 별도입니다.'
-      : '오프라인 예시 · API 연결 시 실측 반영 — 3시간·12시간 기준(70~100%): 재현율 73.1% · F2 0.562 · 주간 오경보 1.68/주 (예산 2.0/주).';
-    const modeNote = panel.querySelector('[data-mode]');
-    modeNote.textContent = deployReadOnly
-      ? '배포 화면은 조회 전용입니다 — 전환·롤백은 인증된 제어 서버에서 실행'
-      : proxyReadOnly
-      ? '읽기 전용 중계(:8001) — 전환·롤백은 제어 서버(:8774) 또는 로컬 제어 API에서 실행'
-      : writable ? '로컬 파일 레지스트리 제어 · 전환 전 확인 및 서버 승격 게이트 적용'
-        : '이 주소는 조회 전용입니다. 전환·롤백은 인증된 제어 서버에서 실행합니다.';
+    const minutes = replayMinutes();
+    asOfText = isLive ? (minutes === null ? '마지막 시점' : `재생 ${minutes.toLocaleString('ko-KR')}분 시점`) : '';
+    panel.querySelector('[data-scope]').textContent = isLive
+      ? `기준: ${asOfText} · 지표는 각 버전의 판정 평가 구간(eval_window), 20대 기준`
+      : `모델 목록을 불러오지 못했습니다${error ? ` (${error})` : ''}.`;
+    panel.querySelector('[data-mode]').textContent = !isLive ? ''
+      : proxyReadOnly ? '읽기 전용 중계(:8001)로 열려 조회만 됩니다. 전환은 대시보드 배포 주소(Nginx)에서 합니다.'
+      : !sameOrigin ? '다른 출처 API 라 조회만 됩니다. 전환은 대시보드 배포 주소(Nginx)에서 합니다.'
+      : !controlEnabled ? '서버에서 모델 전환이 꺼져 있어 조회만 됩니다 (core MLOPS_CONTROL_ENABLED=false).'
+      : '전환은 지금 재생 시각의 다음 순간부터 적용됩니다 (재생을 진행하면 그래프에 나타남). 그 이전 그래프·경보는 그대로 남습니다.';
     const tbody = panel.querySelector('tbody');
     tbody.replaceChildren();
     for (const model of models) {
+      const state = rowState(model);
       const row = node('tr');
       const identity = node('td', model.version);
-      identity.append(node('small', model.display_name || '최종 모델 (18피처)'));
-      row.append(identity, node('td', model.is_active ? '활성' : model.can_rollback ? '직전 버전' : '후보'));
-      const metric = node('td', isLive ? `${percent(model.recall)} / ${fixed(model.f2, 3)}` : '73.1% / 0.562 (오프라인 예시)');
-      row.append(metric, node('td', fixed(model.fa_per_tool_week, 3)));
-      const verdict = model.gate_verdict === 'promote' ? '통과' : ['hold', 'reject'].includes(model.gate_verdict) ? '거절' : model.is_active ? '기준' : '미검증';
-      row.append(node('td', verdict));
+      identity.append(node('small', [model.display_name, model.note].filter(Boolean).join(' · ')));
+      const status = node('td', state.status);
+      if (model.is_active && model.tool_count) status.append(node('small', `${model.active_tools}/${model.tool_count}대`));
+      const verdict = node('td', verdictText(model));
+      if (model.gate?.reason) { verdict.title = model.gate.reason; verdict.append(node('small', model.gate.reason)); }
+      row.append(identity, status, node('td', `${percent(model.recall)} / ${fixed(model.f2, 3)}`), node('td', fixed(model.fa_per_tool_week, 2)), verdict);
       const action = node('td');
-      const label = model.is_active ? '활성' : model.can_rollback ? '롤백' : '전환';
-      const button = node('button', label, 'mlops-button');
+      const button = node('button', state.label, 'mlops-button');
       button.type = 'button';
-      button.dataset.version = model.version;
-      button.disabled = busy || !live || !writable || model.is_active || !model.can_activate;
-      button.title = readOnly ? '조회 전용 주소에서는 변경할 수 없습니다.' : model.note || label;
-      button.addEventListener('click', () => confirmActivation(model));
-      action.append(button); row.append(action); tbody.append(row);
+      button.disabled = busy || !live || !writable() || !state.action;
+      button.title = state.why || (!writable() ? panel.querySelector('[data-mode]').textContent : `${model.version} ${state.label}`);
+      if (state.action) button.addEventListener('click', () => confirmActivation(model, state.action));
+      action.append(button);
+      if (state.why && !model.is_active) action.append(node('small', state.why));
+      row.append(action); tbody.append(row);
     }
   }
 
   async function refresh() {
-    // 모델 목록을 조회하지 못하면 기준선 모의 폴백으로 표시하고 제어를 잠근다.
-    // (운영 KPI /api/v1/ops/kpi 는 헤더 아래 지표 줄 전용이라 지표 줄과 함께 조회를 뺐다.)
     try {
-      if (params.get('api') === 'off') throw new Error('offline');
-      const result = await request('/api/v1/models');
-      if (!Array.isArray(result.models)) throw new Error('invalid response');
-      workflowToken = typeof result.workflow_token === 'string' ? result.workflow_token : null;
+      if (params.get('api') === 'off') throw new Error('예시 모드(?api=off)');
+      const minutes = replayMinutes();
+      const result = await request('/api/v1/models' + (minutes === null ? '' : `?replay_minutes=${minutes}`));
+      if (!Array.isArray(result.models)) throw new Error('응답에 models 가 없음');
       render(result, true);
-    } catch {
-      workflowToken = null;
-      render({ models: [{ version: 'v1.0', display_name: '최종 모델 (18피처)',
-        is_active: true, fa_per_tool_week: 1.68, recall: .731, f2: .562 }] }, false);   // 오프라인 예시 (3시간·12시간 기준)
+    } catch (error) {
+      render(null, false, error.message);
     }
   }
 
-  function confirmActivation(model) {
-    // 확인창을 여는 것만으로는 변경하지 않는다. 확인 버튼을 누른 뒤에만 POST를 보낸다.
-    if (!live || !writable || busy || !model.can_activate || !/^[A-Za-z0-9._-]{1,64}$/.test(model.version)) return;
+  function confirmActivation(model, kind) {
+    // 확인창을 여는 것만으로는 변경하지 않는다. 확인 버튼을 누른 뒤에만 POST 를 보낸다.
+    if (!live || !writable() || busy || !/^[A-Za-z0-9._-]{1,64}$/.test(model.version)) return;
+    const force = kind === 'force';
     const dialog = node('dialog', undefined, 'mlops-confirm');
     dialog.setAttribute('aria-labelledby', 'mlops-confirm-title');
-    const title = node('h2', model.can_rollback ? '직전 모델로 롤백할까요?' : '모델 버전을 전환할까요?');
+    const title = node('h2', kind === 'rollback' ? `${model.version} 로 롤백할까요?` : force ? `${model.version} 를 강제 전환할까요?` : `${model.version} 로 전환할까요?`);
     title.id = 'mlops-confirm-title';
-    dialog.append(title, node('p', `${model.version} · 서버에서 승격 게이트와 SHA 무결성을 다시 검증합니다.`),
-      node('p', '파일 레지스트리 포인터 변경 시연입니다. 상시 추론 워커·PostgreSQL 실쓰기는 별도 확장입니다.'));
+    dialog.append(title, node('p', `${asOfText}의 다음 순간부터 모든 설비(학습된 설비만)에 적용합니다. 그 이전 기록은 바뀌지 않습니다.`));
+    if (model.gate?.reason) dialog.append(node('p', `승격 판정: ${verdictText(model)} — ${model.gate.reason}`));
+    let reasonBox = null;
+    if (force) {
+      dialog.append(node('p', '판정을 통과하지 못한 버전입니다. 전환 사유를 남겨야 합니다 (감사 이력에 기록).'));
+      reasonBox = node('textarea', undefined, 'mlops-reason');
+      reasonBox.maxLength = 512; reasonBox.rows = 3; reasonBox.required = true;
+      reasonBox.placeholder = '예: 시연 — 재학습 모델 동작 확인용 강제 전환';
+      reasonBox.setAttribute('aria-label', '강제 전환 사유');
+      dialog.append(reasonBox);
+    }
     const actions = node('div', undefined, 'mlops-confirm-actions');
     const cancel = node('button', '취소', 'mlops-button');
     cancel.type = 'button'; cancel.addEventListener('click', () => dialog.close());
-    const submit = node('button', model.can_rollback ? '확인 · 롤백' : '확인 · 전환', 'mlops-button');
+    const submit = node('button', kind === 'rollback' ? '확인 · 롤백' : force ? '확인 · 강제 전환' : '확인 · 전환', 'mlops-button');
     submit.type = 'button';
+    const syncSubmit = () => { submit.disabled = busy || (force && !reasonBox.value.trim()); };
+    reasonBox?.addEventListener('input', syncSubmit);
+    syncSubmit();
     submit.addEventListener('click', async () => {
       if (busy) return;
+      const reason = reasonBox ? reasonBox.value.trim() : `대시보드 ${kind === 'rollback' ? '롤백' : '전환'} (${asOfText})`;
+      if (force && !reason) return;
       busy = true; submit.disabled = true; cancel.disabled = true;
       try {
+        const minutes = replayMinutes();
         const result = await request(`/api/v1/models/${encodeURIComponent(model.version)}/activate`,
-          { reason: '분리형 화면에서 확인한 로컬 파일 레지스트리 전환' });
-        notice.textContent = `${result.active_version} · ${result.action === 'rollback' ? '롤백' : '전환'} 완료`;
-      } catch (error) { notice.textContent = error.message || '요청을 완료하지 못했습니다.'; }
-      finally { busy = false; dialog.close(); await refresh(); }
+          { ...(minutes === null ? {} : { replay_minutes: minutes }), reason, force });
+        const skipped = result.skipped_tools?.not_trained_yet?.length ?? 0;
+        notice.textContent = `${result.active_version} ${result.action === 'rollback' ? '롤백' : '전환'} 완료 · ${result.switched_tools?.length ?? 0}대 적용`
+          + (skipped ? ` · 학습 전 ${skipped}대 제외` : '')
+          + ' · 지금 시각의 다음 순간부터 적용되므로, 재생을 진행하면 그래프에 전환 지점과 새 버전 값이 나타납니다';
+        dialog.close();
+        await window.wafersApi?.reloadAfterModelChange?.();
+      } catch (error) {
+        notice.textContent = error.message || '요청을 완료하지 못했습니다.';
+        dialog.close();
+      } finally { busy = false; await refresh(); }
     });
     actions.append(cancel, submit); dialog.append(actions);
     dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
-    dialog.addEventListener('close', () => { dialog.remove(); panel.querySelector('button')?.focus(); }, { once: true });
-    document.body.append(dialog); dialog.showModal(); cancel.focus();
+    dialog.addEventListener('close', () => { dialog.remove(); panel.querySelector('button:not(:disabled)')?.focus(); }, { once: true });
+    document.body.append(dialog); dialog.showModal(); (reasonBox ?? cancel).focus();
   }
 
   function mount() {
     // 이미 패널이 있으면 중복 삽입하지 않는다. 기존 모델 대화상자와 화면 테마를 재사용한다.
-    // 간소화된 모델 정보 창에서는 '상세 보기' 안 자리(#model-registry-slot)에 넣는다. 자리가 없으면 예전처럼 본문 맨 앞.
+    // 간소화된 모델 정보 창에서는 '상세 보기' 안 자리(#model-registry-slot)에 넣는다. 자리가 없으면 본문 맨 앞.
     const body = document.querySelector('#model-dialog .model-dialog-body');
     const slot = document.getElementById('model-registry-slot');
     if (!body || document.getElementById('mlops-models')) return;
     panel = node('section', undefined, 'mlops-panel'); panel.id = 'mlops-models';
-    // 레지스트리 이름(v1.0 등)은 MLOps 파일 레지스트리 시연용 이름이라, 화면 경보를 계산하는 DB 모델 버전과 따로 표시한다
-    panel.innerHTML = '<h3>레지스트리 버전 · 전환/롤백 (MLOps)</h3>' +
-      '<p>화면 경보는 위의 DB 모델 버전으로 계산합니다. 아래 v1.0 등은 MLOps 파일 레지스트리에 등록된 시연용 이름입니다.</p>' +
+    panel.innerHTML = '<h3>모델 버전 · 전환/롤백 (MLOps)</h3>' +
+      '<p>DB 에 등록된 버전입니다. 화면 그래프·경보는 각 시각에 운영 중인 버전의 값을 이어 붙여 보여 줍니다.</p>' +
       '<p class="mlops-source" data-scope></p>' +
       '<p data-mode></p><div class="mlops-table-wrap"><table class="mlops-table">' +
-      '<caption class="sr-only">레지스트리 등록 버전 및 승격 게이트</caption><thead><tr><th>레지스트리 버전</th><th>상태</th>' +
-      '<th>재현율 / F2</th><th>FA/주</th><th>게이트</th><th>제어</th></tr></thead><tbody></tbody></table></div>' +
-      '<p>교육용 경량 프로토타입 · 파일 레지스트리 구현 완료 · PostgreSQL 실쓰기·상시 워커는 추후 확장</p>';
+      '<caption class="sr-only">등록 모델 버전과 승격 판정</caption><thead><tr><th>버전</th><th>상태</th>' +
+      '<th>재현율 / F2</th><th>FA/주</th><th>판정</th><th>제어</th></tr></thead><tbody></tbody></table></div>';
     notice = node('p', '', 'mlops-message'); notice.setAttribute('role', 'status');
     panel.append(notice);
     if (slot) slot.replaceWith(panel); else body.prepend(panel);
+    // 재생 시각이 바뀌면 전환 가능 여부도 바뀌므로 모델 창을 열 때마다 다시 조회한다
+    document.getElementById('model-open')?.addEventListener('click', () => { if (!busy) { notice.textContent = ''; refresh(); } });
     refresh();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount, { once: true });

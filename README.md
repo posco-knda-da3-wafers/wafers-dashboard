@@ -47,7 +47,7 @@ wafers-dashboard-live-data/
 │   ├── js/               # 화면 스크립트 (theme, api-adapter, replay-bar, board-data, model-catalog, model-info, evidence, history, chart, bootstrap, mlops-panel, guide-overlay, help-texts·help-tips 등)
 │   └── assets/           # 근거 창에서 쓰는 절면도 v3 (ion-mill-v3.html)
 ├── proxy/                # 읽기 전용 중계와 실행 파일 (start_board.bat, start_local_board.bat, run_proxy.bat)
-├── deploy/               # EC2 배포용 Nginx 설정 (nginx.conf)
+├── deploy/               # EC2 배포용 Nginx 설정 (nginx.conf.template, 환경변수 채움)
 ├── docker-compose.yml    # EC2 배포: Nginx 컨테이너로 dashboard/ 제공, /api/·/health는 core로 전달
 ├── .github/workflows/    # CI(ci.yml), main 머지 시 EC2 자동 배포(deploy.yml)
 ├── legacy/               # 기존 실행 대시보드 (FastAPI, python preview.py)
@@ -78,20 +78,23 @@ wafers-dashboard-live-data/
 | 화면 안내 오버레이 단계·문구 | `dashboard/js/guide-overlay.js` |
 | 테마 기본값·저장 키 / 밝은 테마 색 | `dashboard/js/theme.js` / `dashboard/css/layout.css`의 `html[data-theme="light"]` |
 
-## 읽기 전용 안전 원칙
+## 쓰기 허용 범위 (팀 내부 접근 전제)
 
-- 2안 화면은 서버에서 **GET으로 읽기만** 합니다. PUT·DELETE 함수는 없습니다.
-- 중계는 GET만 전달하고 POST·PUT·PATCH·DELETE는 405로 거부합니다. `/health`, `/api/...` 경로만 전달하며, 이 PC 안(`127.0.0.1`)에서만 접속됩니다.
-- 쓰기 예외는 로컬 시험 API(8100)로의 정비 기록 추가 1건뿐이며, 중계와 운영 서버로는 쓰지 않습니다.
-- 경보 확인·조치 기록은 이 브라우저(`localStorage`)에만 저장되고 서버로 보내지 않습니다.
-- 모델 정보 창의 MLOps 전환·롤백은 로그인한 제어 서버(`:8774`)와 같은 출처에서만 실행되고, Core에 `MLOPS_CONTROL_ENABLED=1`이 있어야 쓰기를 허용합니다. API가 꺼져 있으면 기준선 한 버전만 보이고 전환·롤백은 잠깁니다.
+- **배포 Nginx(`deploy/nginx.conf.template`)는 `/api/` 로 GET·POST·PUT·DELETE 를 전달합니다** (PATCH 등 그 밖은 403). 지금은 팀원만 접근하기 때문이며, **외부 공개 전에는 `limit_except` 를 GET 으로 되돌려 다시 잠가야 합니다.**
+- 화면의 쓰기(`api-adapter.js` 의 `canWrite`)는 배포 화면과 같은 출처, 또는 로컬 시험 API(8100)일 때만 보냅니다. 이 PC의 읽기 전용 중계(:8001)는 계속 GET만 전달하고 그 밖은 405로 거부합니다.
+- 경보 확인·조치 기록은 아직 이 브라우저(`localStorage`)에만 저장됩니다.
+- **모델 버전 전환·롤백(모델 정보 창 › 상세):** `POST /api/v1/models/{버전}/activate` 로 DB 교대 기록(model_deployments)을 바꿉니다.
+  - 지금 재생 시각의 다음 순간부터 적용되고, 그 이전 그래프·경보는 그대로 남습니다. 학습 시점 이전(미래 모델)인 설비는 건너뜁니다.
+  - 승격 판정을 통과하지 못한 버전은 **사유를 입력한 강제 전환**만 됩니다(감사 이력 model_events 에 기록).
+  - 이중 잠금: core 에 `MLOPS_CONTROL_ENABLED=true` 가 있어야 하고, 토큰(`MLOPS_CONTROL_TOKEN`)은 **Nginx 가 서버 환경변수로 붙입니다** (대시보드 `.env` 의 값 = core 의 값). 브라우저·화면 코드에는 토큰이 없습니다.
+  - 그래프는 모델이 바뀐 지점에 세로 점선과 "v1.1 수동 전환" 같은 라벨을 표시하고, 기준선도 구간마다 그 버전의 값으로 그립니다. 전환은 재생 시각의 **다음 순간부터**라 전환 직후 화면은 그대로이고, 재생을 진행하면 전환 지점이 나타납니다.
 
 ## 알려진 제한과 팀 연락 필요 사항
 
 - **로그인:** 예시 로그인입니다. 인증 API가 필요합니다.
 - **저장:** 경보 확인·조치 기록은 이 브라우저에만 남습니다. 저장 API가 필요합니다.
 - **작업지시·결재, 센서 추이:** 서버 API가 없어 화면에서 뺐습니다(다음 조치 카드 숨김, 센서 카드 보류).
-- **모델 정보 창:** 버전·기준값은 서버(`/api/models/active`, 없으면 `/api/tools` 기준값으로 판별) 값을 쓰고, 성능은 DB 성능 기록이 있으면 그 값을, 없으면 `model-catalog.js`의 버전별 고정값을 씁니다. 등록된 버전은 `cooling_3h12h_v1.0`(3시간·12시간)과 `d0_unweighted_v1.0`(6시간·24시간)이며, 목록에 없는 버전이면 성능 칸을 비웁니다.
+- **모델 정보 창(위쪽 요약):** 현재 core 에는 `/api/models/active` 가 없어 `/api/tools` 의 버전·기준값으로 판별합니다. 재학습 버전(`d0_unweighted_v1.1` 등)은 `model-catalog.js` 에 없어 요약의 성능 칸이 비고, 버전별 지표는 아래 "모델 버전 · 전환/롤백" 표(DB 값)에서 봅니다. 원래 설명: 버전·기준값은 서버(`/api/models/active`, 없으면 `/api/tools` 기준값으로 판별) 값을 쓰고, 성능은 DB 성능 기록이 있으면 그 값을, 없으면 `model-catalog.js`의 버전별 고정값을 씁니다. 등록된 버전은 `cooling_3h12h_v1.0`(3시간·12시간)과 `d0_unweighted_v1.0`(6시간·24시간)이며, 목록에 없는 버전이면 성능 칸을 비웁니다.
 - **예측 구간 문구:** 화면 문구는 3시간·12시간 기준입니다. 서버가 6시간·24시간 모델을 주면 모델 정보 창에 "예측 구간이 화면 문구와 다르다"는 안내가 뜹니다.
 - **성능 수치 출처:** 3시간·12시간 모델의 정밀도(165/564건, 29.3%)와 평균 선행 시간(5.65시간)은 wafers-core에서 출처를 아직 찾지 못한 값입니다(`model-catalog.js` 주석 참고).
 - **CORS:** 메인 서버가 CORS를 허용하지 않아 이 PC의 중계로 우회합니다.

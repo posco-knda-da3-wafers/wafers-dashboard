@@ -1,7 +1,9 @@
 # WAFERS 대시보드 배포 (dashboard/ 정적 화면 + Nginx)
 # 실행: docker compose up -d        (wafers-core 의 공유 네트워크 wafers-net 이 먼저 있어야 함)
-# 갱신: git pull 만으로 화면 반영 (파일 마운트). nginx.conf 를 바꿨으면 docker compose restart web
-# - Nginx 가 /api/·/health 를 core 컨테이너(api:8000)로 GET만 전달 → 같은 출처라 CORS 없음
+# 갱신: git pull 만으로 화면 반영 (파일 마운트). nginx.conf.template 를 바꿨으면 docker compose up -d --force-recreate web
+# - Nginx 가 /api/·/health 를 core 컨테이너(api:8000)로 전달 → 같은 출처라 CORS 없음
+#   (/api/ 는 팀 내부 접근 전제로 GET·POST·PUT·DELETE 허용. 외부 공개 전 deploy/nginx.conf.template 에서 다시 잠근다)
+# - 모델 전환 토큰: .env 의 MLOPS_CONTROL_TOKEN (core 의 같은 이름 값과 같아야 함). Nginx 가 전환 요청에만 붙인다
 services:
   web:
     image: nginx:1.27-alpine
@@ -10,9 +12,13 @@ services:
     ports:
       # DASHBOARD_PORT 로 호스트 포트 변경 가능 (기본 80). 보안 그룹에서 같은 포트를 연다
       - "${DASHBOARD_PORT:-80}:80"
+    environment:
+      # 템플릿의 ${MLOPS_CONTROL_TOKEN} 자리를 채운다. 빈 값이어도 반드시 정의돼 있어야 한다
+      MLOPS_CONTROL_TOKEN: ${MLOPS_CONTROL_TOKEN:-}
     volumes:
       - ./dashboard:/usr/share/nginx/html:ro
-      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      # nginx 공식 이미지가 기동 때 환경변수를 채워 /etc/nginx/conf.d/default.conf 를 만든다
+      - ./deploy/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
     networks:
       - wafers-net
     healthcheck:

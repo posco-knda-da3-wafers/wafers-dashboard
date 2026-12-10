@@ -2,7 +2,7 @@
 # 동작: SSH 접속 → 실행한 커밋으로 코드 갱신 → nginx 컨테이너 재생성 → /login.html 확인 → 실패 시 이전 커밋으로 롤백
 #       롤백 후에도 /login.html 을 다시 확인한다. /health(Nginx → core)는 참고용 경고만 남긴다 (core 장애로 대시보드를 되돌리지 않음)
 # 필요한 Secrets: EC2_HOST, EC2_USER, EC2_SSH_KEY, APP_DIR (APP_DIR = EC2 의 wafers-dashboard 경로)
-# ※ 빌드가 없다: nginx 공식 이미지에 dashboard/ 와 deploy/nginx.conf 를 마운트만 한다
+# ※ 빌드가 없다: nginx 공식 이미지에 dashboard/ 와 deploy/nginx.conf.template 를 마운트만 한다
 # ※ wafers-net 은 wafers-core 가 만든 네트워크이므로 core 가 먼저 떠 있어야 함
 # ※ .env(DASHBOARD_PORT 등)는 git 에 없으므로 EC2 에 그대로 남는다 (git reset 으로 지워지지 않음)
 name: Deploy
@@ -81,9 +81,9 @@ jobs:
               return 1
             }
 
-            # --force-recreate 이유: nginx.conf 는 파일 하나만 마운트돼 있어 git 이 파일을 새로 쓰면
+            # --force-recreate 이유: nginx.conf.template 는 파일 하나만 마운트돼 있어 git 이 파일을 새로 쓰면
             # 실행 중인 컨테이너는 옛 파일을 계속 본다 → 매번 컨테이너를 다시 만들어 새 설정을 읽게 함 (중단 1~2초)
-            # nginx.conf 문법 오류로 기동이 실패해도 아래 롤백 경로로 처리된다
+            # 설정 문법 오류로 기동이 실패해도 아래 롤백 경로로 처리된다
             set +e
             OK=""
             if $COMPOSE up -d --force-recreate && wait_healthy 20; then

@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="./css/evidence-panel.css?v=20261208t">
   <link rel="stylesheet" href="./css/responsive.css?v=20261208a">   <!-- 너비별 조정은 맨 뒤에 -->
   <link rel="stylesheet" href="./css/evidence-cutaway.css?v=20261208t">
-  <link rel="stylesheet" href="./css/mlops-panel.css?v=20261209m">
+  <link rel="stylesheet" href="./css/mlops-panel.css?v=20261209r">
   <link rel="stylesheet" href="./css/model-info.css?v=20261209p">   <!-- 모델 정보 창 간소화판 -->
   <link rel="stylesheet" href="./css/guide-overlay.css?v=20261209a">   <!-- 화면 안내 오버레이 (3단계). 이 줄과 아래 guide-overlay.js 줄을 지우면 안내만 빠진다 -->
   <link rel="stylesheet" href="./css/help-tips.css?v=20261209b">   <!-- 기능별 ⓘ 설명 말풍선. 이 줄과 아래 help-texts.js·help-tips.js 두 줄을 지우면 ⓘ 만 빠진다 -->
@@ -278,7 +278,7 @@
       <details class="model-detail" id="model-detail">
         <summary>상세 보기 (모델 관리자용)</summary>
         <div class="model-detail-body">
-          <div id="model-registry-slot"></div>   <!-- mlops-panel.js 가 레지스트리 버전 표로 바꿔 넣는다 -->
+          <div id="model-registry-slot"></div>   <!-- mlops-panel.js 가 DB 모델 버전 표(전환·롤백)로 바꿔 넣는다 -->
           <div>
             <h4>판정 세부</h4>
             <dl class="model-facts" id="model-detail-rules"></dl>
@@ -358,8 +358,8 @@
   </dialog>
 
   <script src="./js/evidence-cutaway.js?v=20261208t"></script>
-  <!-- 서버 조회 연결 층 (GET 전용). 이 줄과 api-adapter.js 를 지우면 예시 데이터 화면으로 돌아간다 -->
-  <script src="./js/api-adapter.js?v=20261209q"></script>
+  <!-- 서버 조회 연결 층 (조회 + 팀 내부 쓰기). 이 줄과 api-adapter.js 를 지우면 예시 데이터 화면으로 돌아간다 -->
+  <script src="./js/api-adapter.js?v=20261209r"></script>
   <!-- 재생 막대 (서버 데이터일 때만 헤더에 나타남). 이 줄과 replay-bar.js 를 지우면 재생 막대만 빠진다.
        ?v= 는 브라우저가 예전 파일을 쓰지 않게 하는 표시: 파일을 고치면 값을 바꾼다 -->
   <script src="./js/replay-bar.js?v=20261208c"></script>
@@ -377,9 +377,9 @@
   <script src="./js/show-module.js?v=20261209q"></script>
   <script src="./js/history.js?v=20261208b"></script>
   <script src="./js/alarm-ack.js?v=20261208a"></script>
-  <script src="./js/chart.js?v=20261209q"></script>
+  <script src="./js/chart.js?v=20261209r"></script>
   <script src="./js/bootstrap.js?v=20261209p"></script>
-  <script src="./js/mlops-panel.js?v=20261209m"></script>
+  <script src="./js/mlops-panel.js?v=20261209s"></script>
   <!-- 화면 안내 오버레이: 로그인 후 첫 접속에 1회 자동 표시, 헤더 ? 버튼으로 다시 열기. 화면 파일을 읽기만 한다 -->
   <script src="./js/guide-overlay.js?v=20261209p"></script>
   <!-- 기능별 ⓘ 설명 말풍선: 문구는 help-texts.js 한 곳에서 고친다 (문구 파일을 먼저 읽는다). 화면 파일을 읽기만 한다 -->

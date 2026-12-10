@@ -32,10 +32,10 @@ jobs:
         run: docker compose config -q
 
       # 운영과 같은 이미지 태그로 검사. api 는 실행 시점에 resolver 로 찾지만 검사용으로 이름만 잡아 둔다
-      - name: nginx.conf 문법 검증
+      - name: nginx.conf.template 문법 검증 (환경변수를 채운 결과)
         run: |
-          docker run --rm --add-host api:127.0.0.1 \
-            -v "$PWD/deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
+          docker run --rm --add-host api:127.0.0.1 -e MLOPS_CONTROL_TOKEN=ci-token \
+            -v "$PWD/deploy/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro" \
             nginx:1.27-alpine nginx -t
 
       - uses: actions/setup-node@v4
@@ -63,7 +63,7 @@ jobs:
       - name: 대시보드 기동 (healthcheck 대기)
         run: docker compose up -d --wait
 
-      - name: Nginx 스모크 (정적 파일, 프록시, GET 전용, 숨김 파일 차단, 보안 헤더)
+      - name: Nginx 스모크 (정적 파일, 프록시, 허용 메서드, 숨김 파일 차단, 보안 헤더)
         run: |
           fail=0
           # 인자: 기대 상태코드, 메서드, 경로
@@ -83,8 +83,11 @@ jobs:
           check 200 GET    /js/api-adapter.js
           check 200 GET    /health
           check 200 GET    /api/tools
-          check 403 POST   /api/tools
-          check 403 DELETE /api/tools
+          # /api/ 는 GET·POST·PUT·DELETE 를 core 로 전달 (stub 은 GET 만 알아 501 = Nginx 가 막지 않았다는 뜻)
+          check 501 POST   /api/tools
+          check 501 DELETE /api/tools
+          check 403 PATCH  /api/tools
+          check 403 GET    /api/v1/models/v1.0/activate
           check 403 POST   /health
           check 403 GET    /.gitignore
 

@@ -59,7 +59,13 @@ function getChartTrends(module) {
       tone: color('--six'), shape: 'circle', fill: color('--six-fill'),
       limit: demo.limits.six, limitTone: color('--limit-six'), dash: [6, 5]
     }
-  ].map(trend => {
+  ].map(trend => ({
+    ...trend,
+    // 모델 교대 구간별 기준값 (서버 모드). 구간이 1개뿐이면 기존처럼 한 줄(limit)로 그린다
+    limitSegments: (module.limitSegments ?? [])
+      .map(segment => ({ from: segment.from, to: segment.to, value: segment[trend.horizon], version: segment.version, source: segment.source }))
+      .filter(segment => Number.isFinite(segment.value))
+  })).map(trend => {
     const values = trend.values?.slice(-(Math.floor(CHART_HOURS * 60 / slotMinutes) + 1));   // 그래프 구간(최근 CHART_HOURS시간)의 칸만 그린다 (서버 10분 칸 · 예시 1시간 칸)
     const finite = values?.filter(Number.isFinite).length ?? 0;              // 실제 값이 있는 점 수
     return { ...trend, slotMinutes, values: values?.length >= 2 && finite >= 1 ? values : [] };   // 빈 값이 섞여도 버리지 않음
@@ -291,7 +297,30 @@ function drawChart() {
 
   runs.forEach(standbyBand);
   trendsWithHistory.forEach(({ values, fill }) => shade(values, fill));
-  trends.filter(({ limit }) => Number.isFinite(limit)).forEach(({ limit, limitTone, dash }) => line(plot.left, yAt(limit), plot.right, yAt(limit), limitTone, 1.3, dash));   // 서버가 기준값을 안 주면 기준선을 그리지 않음
+  // 기준선: 그래프 구간 안에서 모델이 바뀌었으면 교대 구간마다 그 버전의 기준값으로 끊어 그린다 (계단식)
+  const timeX = time => xAt(Math.min(1, Math.max(0, (time - from) / (snapshotAt - from))));
+  const visibleSegments = segments => segments.filter(segment => (segment.to ?? Infinity) > from && segment.from <= snapshotAt);
+  trends.forEach(({ limit, limitTone, dash, limitSegments }) => {
+    const shown = visibleSegments(limitSegments);
+    if (shown.length >= 2) {
+      shown.forEach(segment => {
+        const x1 = timeX(Math.max(segment.from, from));
+        const x2 = timeX(Math.min(segment.to ?? snapshotAt, snapshotAt));
+        if (x2 > x1) line(x1, yAt(segment.value), x2, yAt(segment.value), limitTone, 1.3, dash);
+      });
+    } else if (Number.isFinite(limit)) {
+      line(plot.left, yAt(limit), plot.right, yAt(limit), limitTone, 1.3, dash);   // 서버가 기준값을 안 주면 기준선을 그리지 않음
+    }
+  });
+  // 모델 교대 지점: 세로 점선 + 아래쪽 작은 라벨 (파이프라인 교대면 'v1.1 전환', 대시보드에서 바꾼 교대면 'v1.1 수동 전환')
+  const switches = visibleSegments(trends[0]?.limitSegments ?? []).filter((segment, index, list) => index > 0 && segment.from > from && segment.version !== list[index - 1].version);
+  switches.forEach(segment => {
+    const x = timeX(segment.from);
+    line(x, plot.top, x, plot.bottom, color('--muted'), 1, [2, 3]);
+    const text = `${segment.version} ${segment.source === 'manual' ? '수동 전환' : '전환'}`;
+    const boxWidth = context.measureText(text).width + 10;
+    label([text], Math.min(plot.right - boxWidth / 2, Math.max(plot.left + boxWidth / 2, x)), plot.bottom - 20, boxWidth, 'center');
+  });
   trendsWithHistory.forEach(({ values, tone }) => series(values, tone));
   trendsWithHistory.forEach(({ values, tone }) => gapEnds(values, tone));
   standbyLabels();

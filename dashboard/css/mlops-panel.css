@@ -37,3 +37,7 @@
 .mlops-confirm p { margin: 8px 0; font-size: 13px; line-height: 1.7; }
 .mlops-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 .mlops-message { min-height: 20px; }
+/* 강제 전환 사유 입력 (확인 버튼은 사유를 적어야 켜진다) */
+.mlops-reason { box-sizing: border-box; width: 100%; margin-top: 4px; padding: 8px; border: 1px solid var(--line); border-radius: 3px; color: var(--text); background: var(--page); font: inherit; font-size: 13px; resize: vertical; }
+.mlops-reason:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.mlops-table td small { white-space: normal; }

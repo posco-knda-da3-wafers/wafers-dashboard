@@ -1,9 +1,10 @@
 /*
- * 2안 서버 조회 연결 층 (읽기 전용)
+ * 2안 서버 조회 연결 층
  * ------------------------------------------------------------
- * - 서버에서 GET으로 읽기만 한다. 정비 기록 추가 함수(createMaintenanceLog, POST)는 남아 있지만 지금 화면은 부르지 않는다
- *   (조치 기록은 브라우저에만 저장). 부르더라도 이 PC의 로컬 시험 API(http://127.0.0.1:8100)일 때만 동작한다 (canWrite).
- *   운영 서버·읽기 전용 중계(8001)·그 밖의 주소에는 쓰기 요청을 보내지 않는다. PUT·DELETE 함수는 없다.
+ * - 화면 데이터는 GET으로 읽는다. 정비 기록 추가 함수(createMaintenanceLog, POST)는 남아 있지만 지금 화면은 부르지 않는다
+ *   (조치 기록은 브라우저에만 저장). 쓰기는 배포 Nginx(같은 출처, 팀 내부 접근 전제로 POST·PUT·DELETE 허용)
+ *   또는 이 PC의 로컬 시험 API(http://127.0.0.1:8100)일 때만 보낸다 (canWrite). 읽기 전용 중계(8001)·다른 주소에는 보내지 않는다.
+ * - 모델 버전 전환은 mlops-panel.js 가 하고, 전환 뒤 reloadAfterModelChange() 로 화면을 다시 받는다.
  * - 정비 기록 수정·삭제, 경보 확인, 결재 처리는 계속 예시 모드(브라우저 저장)로 동작한다.
  * - 화면 파일(dashboard/index.html)은 이 파일이 없어도 그대로 예시 데이터로 동작한다.
  *   지우는 법: 이 파일 삭제 + index.html 의 <script src="./js/api-adapter.js"> 한 줄 삭제.
@@ -42,7 +43,10 @@
   // 그 밖의 이 PC 주소(예: http://127.0.0.1:8100)는 wafers-core 로컬 시험 API (run_local.bat).
   // 쓰기(정비 기록 추가)는 이 PC의 로컬 시험 API 포트(8100)일 때만 허용한다. 운영 서버·중계로는 절대 쓰지 않는다.
   const LOCAL_API_PORT = '8100';
-  const canWrite = enabled && /^http:\/\/(127\.0\.0\.1|localhost):8100\/?$/.test(API_BASE) && new URL(API_BASE).port === LOCAL_API_PORT;
+  const localTestApi = /^http:\/\/(127\.0\.0\.1|localhost):8100\/?$/.test(API_BASE) && new URL(API_BASE).port === LOCAL_API_PORT;
+  // 배포 Nginx(같은 출처)는 팀 내부 접근 전제로 쓰기를 허용한다. 외부 공개 전에는 deploy/nginx.conf.template 와 함께 다시 잠근다
+  const sameOriginDeploy = servedByDeploy && new URL(API_BASE, location.href).origin === location.origin;
+  const canWrite = enabled && (localTestApi || sameOriginDeploy);
 
   // 원래 앱의 부위 이름 → 절면도(v3) 부품 키 (legacy/app/web/assets/lab-fleet.js SUBSYSTEM_PART 와 같은 표)
   const SUBSYSTEM_PART = {
@@ -401,6 +405,12 @@
     module.limits = { six: toPercent(prediction.thr_p1), day: toPercent(prediction.thr_p2) };
     module.rawSix = toGrid(prediction, 'p1', step, rawPointValue);   // 같은 칸의 원래 확률 (연속 초과 판정용, 대기 = null)
     module.rawDay = toGrid(prediction, 'p2', step, rawPointValue);
+    // 모델 교대 구간별 기준선 (교대 시각에서 기준값이 바뀜). to = null 이면 지금까지 활성
+    module.limitSegments = (prediction.threshold_segments ?? []).map(segment => ({
+      version: segment.model_version, source: segment.source,
+      from: Date.parse(segment.from_ts), to: segment.to_ts ? Date.parse(segment.to_ts) : null,
+      six: toPercent(segment.thr_p1), day: toPercent(segment.thr_p2)
+    })).filter(segment => Number.isFinite(segment.from));
     const rawP1 = prediction.thr_p1 == null ? NaN : Number(prediction.thr_p1);
     const rawP2 = prediction.thr_p2 == null ? NaN : Number(prediction.thr_p2);
     module.rawLimits = Number.isFinite(rawP1) && Number.isFinite(rawP2) ? { six: rawP1, day: rawP2 } : null;
@@ -595,7 +605,7 @@
       state.mode = 'server';
       state.summary = summary;
       state.replayMaxMinutes = await resolveReplayMax(summary);   // 재생 막대 최대값 (못 받으면 null + 사유)
-      setSourceLabel('서버 데이터', `${API_BASE} · ${canWrite ? '조회 · 정비 기록 추가(로컬 시험)' : '조회 전용'}`);
+      setSourceLabel('서버 데이터', `${API_BASE} · ${canWrite ? (localTestApi ? '조회 · 정비 기록 추가(로컬 시험)' : '조회 · 쓰기 허용(팀 내부)') : '조회 전용'}`);
       relabelEvidence();
       reportWarnings(state.warnings, '서버 데이터로 표시 중');
       document.dispatchEvent(new CustomEvent('wafers-api:ready', { detail: { minutes, max: state.replayMaxMinutes } }));   // 재생 막대에 알림
@@ -664,6 +674,15 @@
     });
   }
 
+  // 모델 버전 전환(mlops-panel.js) 뒤: 받아 둔 추이는 옛 교대 기록 기준이므로 모두 버리고 현재 시점을 다시 받는다
+  async function reloadAfterModelChange() {
+    if (state.mode !== 'server') return false;
+    ctx.demo.modules.forEach(module => { module.seriesMinutes = undefined; });
+    const ok = await seek(minutes);
+    if (ok) fillRest();
+    return ok;
+  }
+
   // 2안에서 모듈을 고를 때 호출됨: 아직 현재 시점 추이가 없으면 받아서 다시 그린다
   function onSelect(module) {
     if (state.mode !== 'server' || !module) return;
@@ -694,7 +713,7 @@
   // ===== 쓰기: 정비 기록 1건 추가 (로컬 시험 API 전용) =====
   // 사람이 다음 조치 카드의 저장 버튼을 눌렀을 때만 부른다. 자동 저장은 없다.
   async function createMaintenanceLog(body) {
-    if (!canWrite || state.mode !== 'server') throw new Error('로컬 시험 API(127.0.0.1:8100)에서만 저장할 수 있습니다');
+    if (!canWrite || state.mode !== 'server') throw new Error('배포 화면(같은 출처) 또는 로컬 시험 API(127.0.0.1:8100)에서만 저장할 수 있습니다');
     const payload = {
       tool_id: String(body.tool_id),
       alarm_id: body.alarm_id ?? null,
@@ -743,6 +762,7 @@
   // 화면에서 쓰는 입구. 변환 함수는 확인·테스트용으로 함께 내보낸다.
   window.wafersApi = {
     API_BASE, enabled, state, load, seek, onSelect, REPLAY_KEY, loadModel, loadReplayState, loginStamp, canWrite, createMaintenanceLog,
+    reloadAfterModelChange,
     alarmAdvice: id => toAdvice(alarmCache.get(id)),   // 활성 경보가 아닌 경보의 점검 내용 (받아 둔 경우만)
     get busy() { return pending > 0; },      // 조회 중이면 true (재생 막대가 틱을 건너뜀)
     get minutes() { return minutes; },       // 현재 재생 시점 (null = 마지막 시점)
