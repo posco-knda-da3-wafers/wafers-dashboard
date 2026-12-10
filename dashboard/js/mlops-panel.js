@@ -119,7 +119,12 @@
       const identity = node('td', model.version);
       identity.append(node('small', [model.display_name, model.note].filter(Boolean).join(' · ')));
       const status = node('td', state.status);
-      if (model.is_active && model.tool_count) status.append(node('small', `${model.active_tools}/${model.tool_count}대`));
+      // 운영 중 설비 수: 분모는 이 시점에 기록이 있는 설비(available_tools). 기록 없는 설비가 있으면 '(기록 n/전체)'를 덧붙인다
+      if (model.is_active && model.tool_count) {
+        const withData = model.available_tools ?? model.tool_count;   // available_tools 가 없는 옛 서버는 전체 설비 수로 본다
+        const coverage = withData < model.tool_count ? ` (기록 ${withData}/${model.tool_count})` : '';
+        status.append(node('small', `${model.active_tools}/${withData}대${coverage}`));
+      }
       const verdict = node('td', verdictText(model));
       if (model.gate?.reason) { verdict.title = model.gate.reason; verdict.append(node('small', model.gate.reason)); }
       row.append(identity, status, node('td', `${percent(model.recall)} / ${fixed(model.f2, 3)}`), node('td', fixed(model.fa_per_tool_week, 2)), verdict);

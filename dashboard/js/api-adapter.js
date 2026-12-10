@@ -328,11 +328,13 @@
   }
 
   // 헤더의 '예시 데이터' 표시를 바꾼다
-  function setSourceLabel(text, title) {
+  // data-source: example = 예시 데이터(경고색 배지, 알림 띠를 닫아도 남음 · D-06) / server = 서버 데이터 / pending = 연결 중(평소 모양)
+  function setSourceLabel(text, title, source = text === '서버 데이터' ? 'server' : 'example') {
     const label = document.querySelector('.header-status-source');
     if (!label) return;
     label.textContent = text;
     label.title = title ?? '';
+    label.dataset.source = source;
   }
 
   // 근거 창의 '예시' 문구를 서버 데이터용으로 바꾼다 (2안 화면 코드를 고치지 않기 위해 여기서 처리)
@@ -477,8 +479,10 @@
     // 대기(idle) 설비도 추이를 받는다: 대기 전까지 쌓인 선은 그대로 보여 주고 대기 구간만 비운다
     try {
       applyPrediction(module, await getJson(`/api/tools/${encodeURIComponent(module.id)}/predictions`, predictionQuery(minutes)));
+      module.trendFailed = false;
     } catch (error) {
       warnings.push(`${module.id} 추이: ${error.message}`);
+      module.trendFailed = true;   // 추이만 못 받음 → 차트에 '추이 데이터를 불러오지 못했습니다' 안내 (chart.js·show-module.js)
     }
     module.seriesMinutes = minutes;   // 이 시점으로 받았다는 표시 (다시 받지 않게)
     if (module.alarm && !alarmCache.has(module.alarm.id)) {
@@ -593,6 +597,7 @@
     }
     ctx = { demo, demoFactors };
     minutes = savedReplayMinutes();
+    setSourceLabel('서버 연결 중', API_BASE, 'pending');   // 연결하는 동안은 경고색 배지를 띄우지 않는다 (서버 모드 전환 시 깜빡임 방지)
     showBanner('loading', `서버 데이터를 불러오는 중… (${API_BASE})`);
     try {
       await getJson('/health', {}, HEALTH_TIMEOUT_MS);

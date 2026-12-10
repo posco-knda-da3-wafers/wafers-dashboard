@@ -7,7 +7,7 @@
 
 ## 1. 한 줄 요약
 
-냉각 손실 조기경보 모델(`d0_unweighted_v1.0`)이 **테스트 구간(각 장비 70~100%)**을 미리 추론한 결과를 PostgreSQL에 넣고,
+냉각 손실 조기경보 모델(현재 활성 `cooling_3h12h_v1.0`, 3시간·12시간 예측. 활성 버전은 `/api/v1/models` 의 `active_version` 참조)이 **테스트 구간(각 장비 70~100%)**을 미리 추론한 결과를 PostgreSQL에 넣고,
 대시보드가 `wafers-core` API를 통해 읽어 **재생(시간 흐름)** 형태로 보여줍니다.
 
 ```
@@ -71,7 +71,7 @@ conda run --no-capture-output -n wafers python preview.py --host 0.0.0.0  # 같�
 | 현황 위험도 추이 차트 | `/api/fleet/trend` (평균·최대 P1, P1 임계선, 시간당 경보) | ✅ |
 | 현황 상태 원그래프·운영 알림 | `/api/tools` | ✅ |
 | 설비 배치도·목록 (운영/정비) | `/api/tools` | ✅ |
-| 장비 상세 위험도 차트 | `/api/tools/{id}/predictions` (최근 24h, P1 실선·P2 점선·임계선·경보 시점) | ✅ |
+| 장비 상세 위험도 차트 | `/api/tools/{id}/predictions` (최근 12h·10분 간격, P1(3시간) 실선·P2(12시간) 점선·임계선·경보 시점) | ✅ |
 | 알람 카드 (원인 부위·권장 점검·세부 원인) | `/api/alarms/{id}` (TreeSHAP 18피처) | ✅ |
 | 정비팀 절개도 | 경보 원인 부위 → 부품 강조 (`lab-fleet.js` `SUBSYSTEM_PART`) | ✅ |
 | 정비 기록 (설비 화면, 장비 선택 시) | `/api/maintenance-logs` 저장·수정·삭제 (메인 DB `maintenance_logs`) | — |
@@ -81,8 +81,8 @@ conda run --no-capture-output -n wafers python preview.py --host 0.0.0.0  # 같�
 ### 상태 판정 (`api/app/dashboard.py` `_status`)
 | 상태 | 조건 (위에서부터 우선) |
 |---|---|
-| 우선 점검 `priority` | 활성 P1 경보 (6시간 내 냉각 손실) |
-| 관찰 강화 `watch` | 활성 P2 경보 (24시간 내) |
+| 우선 점검 `priority` | 활성 P1 경보 (3시간 내 냉각 손실) |
+| 관찰 강화 `watch` | 활성 P2 경보 (12시간 내) |
 | 판단 보류 `hold` | 마지막 식각 후 30분+ 비가동 (`is_fresh=false`) — 고장 아님. 테스트 구간 체크포인트의 44%가 비가동 |
 | 관찰 강화 `watch` | 고압 재가동 규칙 R2/R4 |
 | 정상 `normal` | 그 외 |
@@ -94,6 +94,19 @@ conda run --no-capture-output -n wafers python preview.py --host 0.0.0.0  # 같�
 - 모델 예측은 10분 간격 → 화면 데이터도 10분마다 바뀜 (4초/초면 2분 30초에 한 번).
 
 ---
+
+### 모델 목록 (`GET /api/v1/models`)
+모델 정보 창·모델 선택 창이 읽는 응답이다. 수치는 예시가 아니라 **서버 값 참조**(여기에 적지 않음).
+
+| 필드 | 뜻 |
+|---|---|
+| `active_version` | 지금 활성 모델 버전 (예: `cooling_3h12h_v1.0`) |
+| `models[]` | 등록된 버전 목록. 줄마다 `version`, `display_name`, `status`, `is_active`, `active_tools`·`available_tools`·`tool_count`, `recall`·`f2`·`fa_per_tool_week`, `metrics['20_tools']`(`event_coverage_rate`, `dispatch_hit_rate`, `median_lead_hours`, `total_events`, `missed` 등), `eval_window`, `gate_verdict`·`gate`(`fa_cap`, `reason`), `can_activate`·`can_rollback`·`requires_force`·`blocked_reason` |
+| `control_enabled` | 대시보드에서 버전 전환을 허용하는지 |
+| `replay_minutes`, `as_of_sec`, `source` | 조회 시점과 출처 |
+
+- 현재 기준값: `cooling_3h12h_v1.0` 의 `thr_p1=0.081336`(8.1%), `thr_p2=0.127950`(12.8%). 다른 버전이면 `/api/tools/{id}/predictions` 의 `thr_p1`·`thr_p2`(서버 값)를 따른다.
+- 이 경로가 없는 서버(404)에서는 모델 정보 창이 버전별 고정값(`dashboard/js/model-catalog.js`)을 쓰고 '확인 중'으로 표시한다.
 
 ## 4. 바뀐 파일
 

@@ -34,7 +34,7 @@
       "action": "재생 위치를 2880분으로 바꿈",
       "browser_calls": [
         "GET /api/operations-layout?replay_minutes=2880",
-        "GET /api/tools/03M02/predictions?hours=24&replay_minutes=2880"
+        "GET /api/tools/03M02/predictions?hours=12&replay_minutes=2880"
       ],
       "core_payloads": [
         "fleet_summary",
@@ -46,7 +46,7 @@
     {
       "action": "식각 03번 M02를 누름",
       "browser_calls": [
-        "GET /api/tools/03M02/predictions?hours=24&replay_minutes=2880",
+        "GET /api/tools/03M02/predictions?hours=12&replay_minutes=2880",
         "GET /api/alarms/30302",
         "GET /api/maintenance-logs?tool_id=03M02"
       ],
@@ -105,7 +105,7 @@
       "response": {
         "status": 200,
         "body": {
-          "model_version": "d0_unweighted_v1.0",
+          "model_version": "cooling_3h12h_v1.0",
           "as_of_mode": "replay",
           "replayMinutes": 2880,
           "replayMaxMinutes": 17280,
@@ -137,7 +137,7 @@
       "response": {
         "status": 200,
         "body": {
-          "model_version": "d0_unweighted_v1.0",
+          "model_version": "cooling_3h12h_v1.0",
           "tools": [
             {
               "tool_id": "01M01",
@@ -225,8 +225,8 @@
             "checkpoint_ts": "2000-07-15T19:40:00+00:00",   // 실제 예측 데이터의 시각
             "status": "priority",                           // 배치도 강조 색과 우측 '우선 점검' 배지
             "fault": "cooling-loss",                        // 우측 상세에 보여줄 이상 유형과 안내 문구
-            "p1_prob": 0.483,                               // 우측 상세의 큰 숫자 · 6시간 위험도 48.3%
-            "p2_prob": 0.601,                               // 큰 숫자 옆 · 24시간 위험도 60.1%
+            "p1_prob": 0.483,                               // 우측 상세의 큰 숫자 · 3시간 위험도 48.3%
+            "p2_prob": 0.601,                               // 큰 숫자 옆 · 12시간 위험도 60.1%
             "score": 0.483,                                 // 헤더 관찰·우선 점검 목록에 표시할 점수
             "is_fresh": true,                               // 예측에 사용한 데이터가 유효한지
             "window_age_minutes": 2,                        // 예측에 사용한 데이터의 경과 시간(분)
@@ -235,7 +235,7 @@
             "alarms_24h": 1,                                // 기준 시각 직전 24시간의 이 모듈 경보 건수
             "active_alarm": {                               // 우측 '활성 경보' 영역에 표시할 경보
               "alarm_id": 30302,                            // 경보 상세와 정비 기록을 연결할 ID
-              "alarm_tier": "P1_new",                       // 6시간 고장 위험의 신규 경보
+              "alarm_tier": "P1_new",                       // 3시간 고장 위험의 신규 경보
               "alarm_prob": 0.447,                          // 경보 발령 당시 확률 44.7%
               "fired_ts": "2000-07-15T19:20:00+00:00",      // 경보가 발생한 시각
               "active_until": "2000-07-16T07:20:00+00:00",  // 경보가 유지되는 시각
@@ -478,14 +478,14 @@
       }
     },
 
-    //	우측 상세 카드의 최근 24시간 위험도 그래프
+    //	우측 상세 카드의 최근 12시간 위험도 그래프
 
     "tool_predictions": {
       "request": {
         "method": "GET",
         "path": "/api/tools/03M02/predictions",
         "query": {
-          "hours": 24,
+          "hours": 12,
           "step_minutes": 10,
           "replay_minutes": 2880
         }
@@ -495,10 +495,11 @@
         "body": {
           "tool_id": "03M02",
           "as_of": "2000-07-15T19:40:00+00:00",
-          "hours": 24,
+          "hours": 12,
           "step_minutes": 10,
-          "thr_p1": 0.18,
-          "thr_p2": 0.274,
+          "thr_p1": 0.081336,
+          "thr_p2": 0.12795,
+          //	아래 점 목록은 예전 24시간 조회 때의 샘플이라 12시간보다 길다. 실제 응답은 hours 범위(최근 12시간, 72칸)만 온다
           "points": [
             {"ts": "2000-07-14T19:50:00+00:00", "p1": 0.084, "p2": 0.158, "fresh": true, "r2": false, "r4": false},
             {"ts": "2000-07-14T20:00:00+00:00", "p1": 0.088, "p2": 0.161, "fresh": true, "r2": false, "r4": false},
@@ -673,16 +674,16 @@
             "tool_id": "03M02",
             "alarm_tier": "P1_new",
             "alarm_prob": 0.447,
-            "threshold_used": 0.18,
+            "threshold_used": 0.081336,
             "fired_ts": "2000-07-15T19:20:00+00:00",
             "history_abs_share_pct": 65,
             "sensor_abs_share_pct": 35,
-            "model_version": "d0_unweighted_v1.0",
+            "model_version": "cooling_3h12h_v1.0",
             "alarm_domain": "cooling_loss",
             "is_escalation": false,
             "parent_alarm_id": null,
             "active_until": "2000-07-16T07:20:00+00:00",
-            "shap_model_track": "P1_6h",
+            "shap_model_track": "서버 값 참조",
             "base_logit": -4.3,
             "ops_status": "new",
             "ack_by": null,

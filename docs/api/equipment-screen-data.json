@@ -25,28 +25,28 @@
       "필요한 키": {
         "tools[].tool_id": "제목에 표시하는 모듈 ID",
         "tools[].status": "우측 상단의 우선 점검 등 상태 배지",
-        "tools[].p1_prob": "큰 숫자 · 현재 6시간 이내 고장 확률",
-        "tools[].p2_prob": "큰 숫자 옆 · 현재 24시간 이내 고장 확률",
+        "tools[].p1_prob": "큰 숫자 · 현재 3시간 이내 고장 확률",
+        "tools[].p2_prob": "큰 숫자 옆 · 현재 12시간 이내 고장 확률",
         "tools[].fault": "그래프 아래의 이상 안내 문구를 결정하는 코드",
         "tools[].active_alarm.alarm_id": "활성 경보와 상세 조회 연결에 쓰는 ID",
-        "tools[].active_alarm.alarm_tier": "활성 경보 줄의 6H·24H 등 경보 등급",
+        "tools[].active_alarm.alarm_tier": "활성 경보 줄의 P1_new·P2_new 등 경보 등급(P1 = 3시간, P2 = 12시간)",
         "tools[].active_alarm.alarm_prob": "활성 경보 줄의 발령 당시 확률"
       },
       "예시": "현재 위험도 48.3%는 p1_prob=0.483, 경보 발령 당시 위험도 44.7%는 active_alarm.alarm_prob=0.447이다.",
       "빈 값": "활성 경보가 없으면 active_alarm은 null이다. 예측값이 없는 경우 p1_prob과 p2_prob은 null을 허용한다."
     },
     {
-      "위치": "오른쪽 가운데 · 최근 24시간 위험도 그래프",
-      "Core API": "GET /api/tools/{tool_id}/predictions?hours=24",
+      "위치": "오른쪽 가운데 · 최근 12시간 위험도 그래프",
+      "Core API": "GET /api/tools/{tool_id}/predictions?hours=12",
       "필요한 키": {
         "as_of": "가로축 오른쪽 끝의 지금 기준 시각",
         "hours": "그래프의 가로축 범위",
         "step_minutes": "예측 데이터 사이가 비었을 때 선을 끊는 기준에 사용하는 간격",
         "points[].ts": "그래프 점의 시각",
-        "points[].p1": "6시간 위험도 실선 값",
-        "points[].p2": "24시간 위험도 점선 값",
-        "thr_p1": "6시간 경보선 및 안전 구간 상한",
-        "thr_p2": "24시간 경보선",
+        "points[].p1": "3시간 위험도 실선 값",
+        "points[].p2": "12시간 위험도 점선 값",
+        "thr_p1": "3시간 경보선 및 안전 구간 상한",
+        "thr_p2": "12시간 경보선",
         "alarms[].fired_ts": "세로 경보 표시선의 시각",
         "alarms[].alarm_tier": "세로 경보 표시선에 표시되는 경보 등급"
       },

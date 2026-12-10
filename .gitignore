@@ -249,3 +249,5 @@ _backup/
 # 퀵가이드 테스트 시안 폴더 전체 (로컬에만, GitHub에 올리지 않음)
 # /mockups/quickguide/
 # /mockups/login-guide/
+# 개인 작업 공간 (로컬에만, GitHub에 올리지 않음 · D-12)
+/team-workspace/

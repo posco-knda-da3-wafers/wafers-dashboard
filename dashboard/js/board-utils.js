@@ -58,6 +58,12 @@ function dateText(value) {
   return `${value.slice(0, 10).replaceAll('-', '.')} ${value.slice(11, 16)}`.trim();   // 시각이 없으면 날짜만
 }
 // 밀리초 시각 → 'YYYY.MM.DD HH:MM' (KST)
+// 시각 문자열 → 'HH:MM' (KST). 비었거나 날짜가 아니면 '' 를 돌려준다
+// (Intl 의 format(NaN) 은 RangeError 를 던져 화면 그리기 전체가 멈춘다 — 발령 시각 없는 경보 D-08)
+const clockText = value => {
+  const ms = Date.parse(value ?? '');
+  return Number.isFinite(ms) ? kstTime.format(ms) : '';
+};
 const stampText = ms => `${kstDate.format(ms).replaceAll('-', '.')} ${kstTime.format(ms)}`;
 
 const kstTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });

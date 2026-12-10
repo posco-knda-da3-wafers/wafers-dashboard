@@ -301,7 +301,7 @@ function setHistoryFormOpen(open) {
   // 선택한 모듈에 경보가 있으면 '경보 연결' 체크를 보여준다
   const alarm = selected?.alarm;
   byId('history-link-alarm').hidden = !alarm;
-  byId('history-link-alarm-text').textContent = alarm ? `${kstTime.format(Date.parse(alarm.firedAt))} 경보(#${alarm.id})와 연결` : '';
+  byId('history-link-alarm-text').textContent = alarm ? `${[clockText(alarm.firedAt), '경보'].filter(Boolean).join(' ')}(#${alarm.id})와 연결` : '';   // 발령 시각이 없으면 '경보(#id)와 연결'
   if (draft) {
     setHistoryDate(draft.date);
     logged_time.value = draft.time;

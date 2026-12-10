@@ -32,7 +32,8 @@ function renderReadingState(horizon, module) {
   if (until) {
     // 경보가 유지 중이면 종료 시각을 먼저 보여준다.
     line.classList.add('is-active', module.status === 'priority' ? 'status-priority' : 'status-watch');
-    setStateLine(line, `경보 유지 · ${kstTime.format(Date.parse(until))}까지`);
+    const untilText = clockText(until);   // 종료 시각이 날짜가 아니면 시각 없이 '경보 유지 중'
+    setStateLine(line, untilText ? `경보 유지 · ${untilText}까지` : '경보 유지 중');
     line.title = '이 시각까지 같은 경보를 다시 울리지 않습니다.';   // 유지 시간은 서버 경보 값(active_until)을 그대로 쓴다
   } else if (!Number.isFinite(demo.limits?.[horizon])) {
     // 서버가 경보 기준값을 주지 않았다 → 초과 여부를 판단할 수 없다 (예시 기준값으로 판정하지 않음)
@@ -63,7 +64,7 @@ function renderAlarmState(module) {
   const rules = [['R2', state.r2ActiveUntil], ['R4', state.r4ActiveUntil]].filter(([, until]) => until);
   const ruleLine = byId('rule-state');
   ruleLine.hidden = rules.length === 0;
-  ruleLine.textContent = rules.map(([name, until]) => `고압 재가동 규칙 ${name} 관찰 · ${kstTime.format(Date.parse(until))}까지`).join(' / ');
+  ruleLine.textContent = rules.map(([name, until]) => (clockText(until) ? `고압 재가동 규칙 ${name} 관찰 · ${clockText(until)}까지` : `고압 재가동 규칙 ${name} 관찰 중`)).join(' / ');
 }
 
 // 이 모듈·예측 구간의 기여 요인 (모듈 자체 요인 → 상태 공통 예시 순)

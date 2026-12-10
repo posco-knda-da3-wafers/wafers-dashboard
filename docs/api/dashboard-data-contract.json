@@ -60,7 +60,7 @@
     "tool_id": "09M01 형식의 모듈 ID 문자열. 작업지시 응답의 module_id는 같은 키다.",
     "alarm_id": "경보 식별 정수. 경보 없이 남긴 정비 기록은 null을 허용한다.",
     "work_order_id": "작업지시 식별 정수. log_id는 정비 기록 식별 정수다.",
-    "probability": "0~1 숫자. P1은 6시간, P2는 24시간 이내 냉각 고장 위험이다. 화면에서 100을 곱해 퍼센트로 표시한다.",
+    "probability": "0~1 숫자. P1은 3시간, P2는 12시간 이내 냉각 고장 위험이다. 화면에서 100을 곱해 퍼센트로 표시한다.",
     "contribution_percent": "history_abs_share_pct, sensor_abs_share_pct, risk_share_pct, abs_share_pct는 0~100 단위의 퍼센트 숫자다.",
     "date_time": "시간은 오프셋이 포함된 ISO 8601 문자열을 사용한다. 예측·경보는 PHM 테스트 구간의 시각이며, 정비 기록·처리 이력은 실제 작업 시각이다. today, due_on, scheduled_on은 한국 날짜 YYYY-MM-DD다.",
     "empty": "예측값과 선택 필드가 없으면 null을 사용한다. 목록이 비면 빈 배열을 보낸다. 0과 null은 다른 값이다. 대시보드 서버의 score에는 기존 화면 호환을 위해 null 대신 0이 들어간다.",
@@ -145,15 +145,15 @@
     },
     "equipment.detail": {
       "screen": "/equipment",
-      "ui": "선택 모듈의 상태·6시간/24시간 위험도",
+      "ui": "선택 모듈의 상태·3시간/12시간 위험도",
       "location": "배치도에서 M01·M02 버튼을 누른 뒤 오른쪽 상세 카드의 제목 옆과 그래프 위.",
       "field_labels": {
         "status": "제목 오른쪽 상태 배지와 그래프 아래 안내 문구에 쓰는 상태",
-        "p1_prob": "그래프 위의 큰 백분율 · 6시간 이내 고장 확률",
-        "p2_prob": "큰 백분율 옆의 24시간 중 백분율",
+        "p1_prob": "그래프 위의 큰 백분율 · 3시간 이내 고장 확률",
+        "p2_prob": "큰 백분율 옆의 12시간 중 백분율",
         "fault": "그래프 아래에서 표시할 이상 안내 문구를 선택하는 코드",
         "alarm_id": "활성 경보 영역과 자세히 보기 데이터를 연결하는 ID",
-        "alarm_tier": "활성 경보 요약에 뜨는 6H·24H 등의 경보 등급",
+        "alarm_tier": "활성 경보 요약에 뜨는 P1_new·P2_new 등의 경보 등급(P1 = 3시간, P2 = 12시간)",
         "fired_prob": "활성 경보 요약 줄에 뜨는 발령 당시 확률"
       },
       "read_api": "fleet",
@@ -183,17 +183,17 @@
     },
     "equipment.trend": {
       "screen": "/equipment",
-      "ui": "최근 24시간 위험도 그래프와 경보선",
+      "ui": "최근 12시간 위험도 그래프와 경보선",
       "location": "오른쪽 상세 카드에서 큰 위험도 수치 바로 아래의 그래프와 우측 상단 범례.",
       "field_labels": {
         "reference_time": "그래프 오른쪽 끝의 지금 기준 시각",
         "hours": "그래프에 펼쳐지는 과거 시간 범위",
         "step_minutes": "그래프에서 데이터가 끊긴 구간을 처리할 때 쓰는 표본 간격",
         "point_time": "각 그래프 점의 가로축 위치에 쓰는 시각",
-        "p1_prob": "6시간 이내 고장 위험을 그리는 실선의 값",
-        "p2_prob": "24시간 이내 고장 위험을 그리는 점선의 값",
-        "p1_threshold": "6시간 경보선과 안전 구간의 상한",
-        "p2_threshold": "24시간 경보선의 기준값",
+        "p1_prob": "3시간 이내 고장 위험을 그리는 실선의 값",
+        "p2_prob": "12시간 이내 고장 위험을 그리는 점선의 값",
+        "p1_threshold": "3시간 경보선과 안전 구간의 상한",
+        "p2_threshold": "12시간 경보선의 기준값",
         "fired_at": "그래프에 표시하는 세로 경보선의 시각",
         "alarm_tier": "세로 경보선에 마우스를 올렸을 때 확인하는 경보 등급"
       },
@@ -215,7 +215,7 @@
         "p1_prob": "number|null", "p2_prob": "number|null", "p1_threshold": "number",
         "p2_threshold": "number", "fired_at": "date-time", "alarm_tier": "string"
       },
-      "display": "시계열은 과거에서 현재 순서로 정렬한다. 6시간·24시간 임계값과 경보 발령 시점을 별도 선으로 그린다."
+      "display": "시계열은 과거에서 현재 순서로 정렬한다. 3시간·12시간 임계값과 경보 발령 시점을 별도 선으로 그린다."
     },
     "equipment.alarm_detail": {
       "screen": "/equipment",
@@ -397,7 +397,7 @@
       "query": { "replay_minutes": "0 이상의 정수 또는 생략. 생략하면 각 모듈의 마지막 체크포인트." },
       "db": ["model_registry", "predictions", "alarms"],
       "core_summary_response_example": {
-        "model_version": "d0_unweighted_v1.0",
+        "model_version": "cooling_3h12h_v1.0",
         "as_of_mode": "replay",
         "replayMinutes": 720,
         "replayMaxMinutes": 17280,
@@ -453,7 +453,7 @@
       },
       "browser_response_example": {
         "mode": "live",
-        "modelVersion": "d0_unweighted_v1.0",
+        "modelVersion": "cooling_3h12h_v1.0",
         "replayMinutes": 720,
         "replayMaxMinutes": 17280,
         "toolCount": 1,
@@ -500,15 +500,15 @@
     "trend": {
       "dashboard": "GET /api/tools/{tool_id}/predictions",
       "core": ["GET /api/tools/{tool_id}/predictions"],
-      "query": { "hours": 24, "step_minutes": 10, "replay_minutes": "선택. fleet과 같은 값 사용" },
+      "query": { "hours": 12, "step_minutes": 10, "replay_minutes": "선택. fleet과 같은 값 사용" },
       "db": ["model_registry", "predictions", "alarms"],
       "browser_response_example": {
         "tool_id": "01M01",
         "as_of": "2000-07-15T15:10:00+00:00",
-        "hours": 24,
+        "hours": 12,
         "step_minutes": 10,
-        "thr_p1": 0.180233,
-        "thr_p2": 0.273669,
+        "thr_p1": 0.081336,
+        "thr_p2": 0.12795,
         "points": [
           { "ts": "2000-07-15T15:00:00+00:00", "p1": 0.279, "p2": 0.564, "fresh": true, "r2": false, "r4": false },
           { "ts": "2000-07-15T15:10:00+00:00", "p1": 0.259, "p2": 0.581, "fresh": true, "r2": false, "r4": false }
@@ -533,7 +533,7 @@
         "alarm": {
           "alarm_id": 42,
           "tool_id": "01M01",
-          "model_version": "d0_unweighted_v1.0",
+          "model_version": "cooling_3h12h_v1.0",
           "alarm_domain": "cooling_loss",
           "alarm_tier": "P1_new",
           "is_escalation": false,
@@ -541,8 +541,8 @@
           "fired_ts": "2000-07-15T15:00:00+00:00",
           "active_until": "2000-07-16T03:00:00+00:00",
           "alarm_prob": 0.279,
-          "threshold_used": 0.180233,
-          "shap_model_track": "P1_6h",
+          "threshold_used": 0.081336,
+          "shap_model_track": "서버 값 참조",
           "base_logit": -4.3,
           "history_abs_share_pct": 0,
           "sensor_abs_share_pct": 100,
@@ -619,7 +619,7 @@
             "version": 1,
             "alarm_tier": "P1_new",
             "alarm_prob": 0.279,
-            "threshold_used": 0.180233,
+            "threshold_used": 0.081336,
             "fired_ts": "2000-07-15T15:00:00+00:00",
             "fault": "cooling-loss",
             "severity": "priority",

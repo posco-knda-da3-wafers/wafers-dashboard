@@ -95,6 +95,10 @@ button { font: inherit; }
 .brand-name { font: 700 17px/1 var(--mono); letter-spacing: .11em; }
 .header-data-status { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 2px 7px; color: var(--muted); font-size: 13px; white-space: nowrap; }
 .header-status-source { padding: 1px 6px; border: 1px solid var(--line); border-radius: 3px; color: var(--text); font-size: 12px; }
+/* 예시 데이터로 보고 있을 때(D-06): 위 알림 띠를 닫아도 헤더 배지가 경고색으로 남아 실제 값으로 오인하지 않게 한다.
+   서버 데이터면 api-adapter.js 가 data-source="server" 로 바꿔 평소 모양으로 돌아간다. 어두운 테마는 변수가 없어 괄호 안 기본색을 쓴다 */
+.header-status-source[data-source="example"] { border-color: var(--banner-warn-line, #5f5321); color: var(--banner-warn-text, #f6e3a6); background: var(--banner-warn-bg, #2f2a16); font-weight: 700; }
+.header-status-source[data-source="example"]::before { content: '●'; margin-right: 4px; font-size: 8px; vertical-align: 2px; }
 /* 모델 정보 (ERD models): 헤더 버튼 + 대화상자 */
 .header-model-button { min-height: 32px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 3px; background: transparent; color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
 .header-model-button:hover { background: var(--surface); }

@@ -325,6 +325,11 @@ function drawChart() {
   trendsWithHistory.forEach(({ values, tone }) => gapEnds(values, tone));
   standbyLabels();
   trends.filter(({ latest }) => Number.isFinite(latest)).forEach(({ latest, tone, shape }) => endMarker(latest, tone, shape));   // 현재값이 있을 때만 끝점
+  // 추이 API 만 실패해 선이 하나도 없으면, 빈 격자 가운데에 대기 구간 문구와 같은 옅은 바탕 회색 글자로 안내한다
+  // (대기 구간 빈칸은 추이를 받은 경우라 여기에 해당하지 않는다)
+  if (selected?.trendFailed && !trendsWithHistory.length) {
+    label(['추이 데이터를 불러오지 못했습니다', '현재값만 표시'], (plot.left + plot.right) / 2, (plot.top + plot.bottom) / 2 - 17, null, 'center');
+  }
 
   if (marker) {
     const x = xAt((marker.timestamp - from) / (snapshotAt - from));
