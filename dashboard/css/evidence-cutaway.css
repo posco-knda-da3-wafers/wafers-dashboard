@@ -1,3 +1,8 @@
+/*
+ * 근거 보기 창(.evidence-drawer · .evidence-panel)과 '점검 권장 위치' 절면도 카드 스타일. js/evidence-cutaway.js 와 짝이다.
+ * 화면 폭 900px 이상은 창 옆 무대(.evidence-cutaway-stage), 좁은 화면은 접힘(.evidence-cutaway-fold) 안에 카드를 둔다.
+ * 테마 변수(--line, --muted, --backdrop 등)를 써서 밝은·어두운 화면을 함께 따른다.
+ */
 .evidence-drawer {
   position: fixed;
   inset: 0;
@@ -36,7 +41,9 @@
   padding: clamp(16px, 3vw, 36px);
 }
 .evidence-cutaway-card {
-  width: min(100%, 510px);
+  /* 단면도 카드 폭: 넓은 화면은 800px(예전 510px의 약 1.57배), 낮은 화면은 세로로 넘치지 않게 높이에 맞춰 줄인다
+     (그림 높이 ≈ 폭 × 0.72, 머리글·설명·범례 ≈ 200px, 위아래 무대 여백 2배를 뺀 높이 기준 · 2026-12-11) */
+  width: min(100%, 800px, calc((100dvh - 2 * clamp(16px, 3vw, 36px) - 200px) / 0.72));
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 4px;

@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="./css/detail.css?v=20261209p">
   <link rel="stylesheet" href="./css/evidence-panel.css?v=20261208t">
   <link rel="stylesheet" href="./css/responsive.css?v=20261210p">   <!-- 너비별 조정은 맨 뒤에 -->
-  <link rel="stylesheet" href="./css/evidence-cutaway.css?v=20261208t">
+  <link rel="stylesheet" href="./css/evidence-cutaway.css?v=20261211b">
   <link rel="stylesheet" href="./css/mlops-panel.css?v=20261209r">
   <link rel="stylesheet" href="./css/model-info.css?v=20261210p">   <!-- 모델 정보 창 간소화판 -->
   <link rel="stylesheet" href="./css/guide-overlay.css?v=20261209a">   <!-- 화면 안내 오버레이 (3단계). 이 줄과 아래 guide-overlay.js 줄을 지우면 안내만 빠진다 -->
@@ -77,7 +77,7 @@
           <p id="equipment-empty" class="equipment-empty" hidden></p>
         </section>
 
-        <!-- 위험도 요약 · 권장 조치 (예전 다음 조치 카드 자리. 그 카드는 legacy/removed-cards 에 보관). 화면이 가진 읽기 데이터만 쓴다 (저장·쓰기 없음).
+        <!-- 위험도 요약 · 권장 조치 (예전 다음 조치 카드 자리. 그 카드는 로컬 전용 legacy/removed-cards 에 보관, 저장소에는 없음). 화면이 가진 읽기 데이터만 쓴다 (저장·쓰기 없음).
              위: 향후 3시간 위험도, 기준 시간 전 대비 증감(RISK_DELTA_HOURS), 경보 발령 후 경과 시간
              아래: 경보 상세의 위험을 올린 부위 상위 3곳과 권장 조치. 재생 막대로 과거를 보면 그 시점 기준으로 다시 계산한다. -->
         <section class="next-action risk-brief" id="risk-brief" aria-labelledby="risk-brief-title">
@@ -358,8 +358,8 @@
     </div>
   </dialog>
 
-  <script src="./js/evidence-cutaway.js?v=20261211a"></script>
-  <!-- GitHub Pages 정적 체험판용 48시간 실측 재생 (EC2 실서버·로컬 API에서는 즉시 종료, 영향 0) -->
+  <script src="./js/evidence-cutaway.js?v=20261211b"></script>
+  <!-- 정적 체험판용 48시간 실측 재생: *.github.io 에서 저절로 켜지고, 다른 주소는 ?demo=replay 를 붙일 때만 켜진다 (?api_base= 가 있으면 꺼짐) -->
   <script src="./js/static-replay.js?v=20261210a"></script>
   <!-- 서버 조회 연결 층 (조회 + 팀 내부 쓰기). 이 줄과 api-adapter.js 를 지우면 예시 데이터 화면으로 돌아간다 -->
   <script src="./js/api-adapter.js?v=20261211a"></script>
@@ -374,7 +374,7 @@
   <script src="./js/board-state.js?v=20261209a"></script>
   <script src="./js/board.js?v=20261211a"></script>
   <script src="./js/model-catalog.js?v=20261211a"></script>   <!-- 모델 버전별 고정 설명값 (model-info.js 가 읽음) -->
-  <script src="./js/model-info.js?v=20261211a"></script>
+  <script src="./js/model-info.js?v=20261211b"></script>
   <script src="./js/risk-panel.js?v=20261211a"></script>
   <script src="./js/evidence.js?v=20261210p"></script>
   <script src="./js/show-module.js?v=20261211a"></script>

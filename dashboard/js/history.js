@@ -75,7 +75,7 @@ function moduleRecords(module) {
 }
 
 // ===== 정비 진행 단계 (조치 기록 정렬·완료 처리용) =====
-// 다음 조치 제안(이 단계로 다음 할 일을 고르던 부분)은 legacy/removed-cards/next-action-card.js 에 보관했다.
+// 다음 조치 제안(이 단계로 다음 할 일을 고르던 부분)은 로컬 전용 legacy/removed-cards/next-action-card.js 에 보관했다 (저장소에는 없음).
 const RETURN_TAG = '[가동 복귀 확인]';   // 가동 복귀 확인 기록 = 작업 구분 '기타' + 이 머리말
 const flowSteps = {
   depart: { rank: 1, label: '정비 출발' },

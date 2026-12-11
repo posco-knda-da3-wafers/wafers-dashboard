@@ -1,8 +1,9 @@
 /*
- * GitHub Pages 정적 체험판용 48시간 실측 재생 어댑터 (EC2 실서버·로컬 API에서는 동작하지 않음)
+ * GitHub Pages 정적 체험판용 48시간 실측 재생 어댑터 (기본은 *.github.io 에서만 켜짐. ?demo=replay 를 붙이면 어느 주소에서든 켜짐)
  * -----------------------------------------------------------------------------------------
  * - 활성화 조건: *.github.io 호스트(별도 ?api_base= 및 ?api=fixed 없을 때) 또는 명시적 ?demo=replay
- * - EC2 실서버(http://3.38.6.8), 로컬 중계(:8001), 로컬 API(:8100), CI(:8080)에서는 즉시 종료해 영향 0
+ * - EC2 실서버(http://3.38.6.8), 로컬 중계(:8001), 로컬 API(:8100), CI(:8080)에서는 주소에 ?demo=replay 가 없으면 즉시 종료해 영향 0.
+ *   ?demo=replay 를 붙이면 그 주소에서도 체험판이 켜져 /health · /api/* 를 메모리 데이터로 대신 응답한다 (?api_base= 를 함께 주면 꺼짐)
  * - 활성화 시 dashboard/assets/demo-replay.json (cooling_3h12h_v1.0 실제 평가 구간 48시간 스냅샷)을 읽어
  *   동일 출처 GET /health · /api/* 요청만 메모리에서 응답하므로 api-adapter.js·replay-bar.js·model-info.js 를
  *   수정하지 않고도 재생/정지/배속/슬라이더·추이·SHAP 근거·절면도가 서버 없이 그대로 동작합니다.

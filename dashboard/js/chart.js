@@ -1,4 +1,4 @@
-// 위험 추이 차트: 그리기, 시각 표시(마커). (표로 보기는 legacy/removed-cards/table-view)
+// 위험 추이 차트: 그리기, 시각 표시(마커). (표로 보기 코드는 로컬 전용 legacy/removed-cards/table-view 에 보관, 저장소에는 없음)
 // 일반 script(전역 범위 공유): 최상위 이름이 다른 파일과 겹치면 안 된다. 로드 순서는 index.html 참고.
 'use strict';
 
@@ -42,7 +42,7 @@ function clearMarker(redraw = true) {
 }
 
 function getChartTrends(module) {
-  // 추이 데이터가 없으면 현재값 표시(끝점)만 그린다. (예전의 상태별 비율 곡선은 legacy/removed-cards/misc.js)
+  // 추이 데이터가 없으면 현재값 표시(끝점)만 그린다. (예전의 상태별 비율 곡선은 로컬 전용 legacy/removed-cards/misc.js, 저장소에는 없음)
   // 서버 모드는 시각에 맞춘 10분 칸(seriesSix·seriesDay, 대기 = null)을 그대로 그려 대기 시작·끝이 정확히 보이게 한다.
   // 예시 데이터에는 10분 칸이 없으므로 1시간 칸(hourlySix·hourlyDay)을 쓴다.
   // slotMinutes: 칸 간격. 마지막 칸 = 기준 시각이고, 칸 i 의 시각은 기준 시각 - (끝까지 남은 칸 수 × 간격).

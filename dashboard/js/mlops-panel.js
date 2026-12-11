@@ -7,7 +7,7 @@
  *   전환 토큰은 화면에 없다. 배포 Nginx 가 서버 환경변수로 붙인다(deploy/nginx.conf.template).
  * - 쓰기는 같은 출처(배포 Nginx·로컬 compose)이고 core 가 control_enabled=true 일 때만. :8001 읽기 중계·다른 출처는 조회 전용.
  * - 전환 뒤에는 api-adapter.js 의 reloadAfterModelChange() 로 화면 전체를 새 교대 기록으로 다시 받는다.
- * 헤더 아래 운영 지표 줄(.mlops-strip)은 2026-12-08 화면에서 뺐다. 원본은 legacy/removed-cards/mlops-strip/ 참고.
+ * 헤더 아래 운영 지표 줄(.mlops-strip)은 2026-12-08 화면에서 뺐다. 원본은 로컬 전용 legacy/removed-cards/mlops-strip/ 에만 있다 (저장소에는 없음).
  */
 (() => {
   'use strict';

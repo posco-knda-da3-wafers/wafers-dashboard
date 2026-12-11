@@ -1,6 +1,8 @@
 // 모델 정보 창 (간소화판): 운영 중인 모델 · 경보 기준 · 성능 4개, 나머지는 접힌 '상세 보기'.
 // 일반 script(전역 범위 공유): 최상위 이름이 다른 파일과 겹치면 안 된다. 로드 순서는 index.html 참고.
-// 값 출처: 버전·기준값 = 서버(DB models → /api/tools), 성능·구성 = model-catalog.js(버전별 고정값),
+// 값 출처: 성능 = 서버 모델 목록(/api/v1/models) → DB 성능 기록(/api/models/{버전}/metrics) → model-catalog.js 버전별 고정값 순으로
+//          앞의 것이 있으면 그것을 쓴다 (고정값은 서버 값이 없을 때의 예비). 버전·기준값 = 서버(DB models → /api/tools),
+//          구성(앙상블·특징 수) = model-catalog.js(버전별 고정값),
 //          레지스트리 버전 표 = mlops-panel.js(/api/v1/models, 상세 보기 안 #model-registry-slot 에 들어감)
 'use strict';
 
@@ -51,7 +53,13 @@ function serverMetrics() {
 function registryMetrics(model) {
   if (!model) return null;
   const set = model.metrics?.['20_tools'] ?? {};
-  const total = num(set.total_events), missed = num(set.missed);
+  // 재현율(event_coverage_rate)의 분모는 관측 가능한 고장(observable_events)이다. total_events 에는 관측 불가 고장이 섞여 있어 건수가 비율과 어긋난다
+  // 분자 = 미리 덮은 고장(new_alarm + covered_by_active). 둘이 없으면 관측 가능 − 놓침(missed) − 늦은 경보(late) 로 계산한다 (wafers-core evaluate.py 와 같은 정의)
+  const observable = num(set.observable_events);
+  const newAlarm = num(set.new_alarm), active = num(set.covered_by_active);
+  const missed = num(set.missed), late = num(set.late) ?? 0;
+  const covered = newAlarm !== null && active !== null ? newAlarm + active
+    : observable !== null && missed !== null ? observable - missed - late : null;
   const dispatches = num(set.total_dispatches), hits = num(set.covering_unique_dispatches);
   const values = {
     recall: num(set.event_coverage_rate) ?? num(model.recall),
@@ -62,7 +70,7 @@ function registryMetrics(model) {
   };
   if (Object.values(values).every(value => value === null)) return null;
   return { ...values, source: 'registry',
-    recallCounts: total !== null && missed !== null ? [total - missed, total] : null,
+    recallCounts: observable !== null && covered !== null ? [covered, observable] : null,   // [미리 경보한 건수, 관측 가능 고장 수]
     precisionCounts: dispatches !== null && hits !== null ? [hits, dispatches] : null,
     faTarget: num(model.gate?.fa_cap) };
 }
@@ -76,7 +84,8 @@ function evalWindowText(model) {
   return Object.entries(value).map(([key, item]) => `${key} ${item}`).join(' · ');
 }
 
-// 카드에 쓸 성능: DB 값 우선, 없으면 버전별 고정값. 건수는 DB 비율이 고정값과 같을 때만 붙인다 (DB 에 건수가 없음)
+// 카드에 쓸 성능: 서버 모델 목록 → DB 성능 기록 → 버전별 고정값 순으로 먼저 있는 값을 쓴다.
+// DB 성능 기록을 쓸 때 건수는 DB 비율이 고정값과 같을 때만 고정값 건수를 붙인다 (DB 에 건수가 없음)
 function modelMetrics() {
   // 서버 목록을 받았으면 그 값만 쓴다. 비어 있으면 고정값으로 메우지 않고 null('서버에 성능 정보 없음')
   if (modelRegistry) return registryMetrics(registryModel(resolveModel().version));
@@ -207,11 +216,11 @@ function renderModelPerf() {
   const withUnit = (value, digits, before, after) => (Number.isFinite(value) ? `${before}${value.toFixed(digits)}${after}` : '—');
   // 고정값 중 출처를 아직 확인하지 못한 항목 (model-catalog.js 의 unverified). DB 값을 쓸 때는 표시하지 않는다
   const unverified = new Set(m.source === 'fixed' ? entry?.unverified ?? [] : []);
-  // 비율로 계산한 건수 (model-catalog.js 의 estimatedCounts). DB 값이어도 건수는 고정값을 붙이므로 출처와 무관하게 표시한다
+  // 비율로 계산한 건수 (model-catalog.js 의 estimatedCounts). DB 성능 기록일 때도 건수는 고정값을 붙이므로 출처와 무관하게 표시한다
   const estimated = new Set(entry?.estimatedCounts ?? []);
   const about = key => (estimated.has(key) ? '약 ' : '');   // 계산값이면 '약 ' 을 붙여 확정 건수처럼 보이지 않게
   const cards = [
-    ['recall', '고장 포착률', pct(m.recall), m.recallCounts ? `실제 고장 ${m.recallCounts[1]}건 중 ${about('recall')}${m.recallCounts[0]}건을 미리 경보${estimated.has('recall') ? ' (비율로 계산)' : ''}` : '실제 고장 중 미리 경보한 비율'],
+    ['recall', '고장 포착률', pct(m.recall), m.recallCounts ? `관측 가능한 고장 ${m.recallCounts[1]}건 중 ${about('recall')}${m.recallCounts[0]}건을 미리 경보${estimated.has('recall') ? ' (비율로 계산)' : ''}` : '실제 고장 중 미리 경보한 비율'],
     ['precision', '출동 적중률', pct(m.precision), m.precisionCounts ? `경보 ${m.precisionCounts[1]}건 중 ${about('precision')}${m.precisionCounts[0]}건이 실제 고장` : '경보 중 실제 고장으로 이어진 비율'],
     ['faPerWeek', '오경보', withUnit(m.faPerWeek, 2, '주 ', '회'), Number.isFinite(m.faTarget) ? `모듈 1개 기준 · 목표 주 ${m.faTarget.toFixed(1)}회 이하` : '모듈 1개 기준'],
     // 용어는 '중앙값'으로 통일 (DB 지표 이름 lead_median_hours). 출처 확인 전이면 같은 줄에 '출처 확인 중'을 함께 적는다

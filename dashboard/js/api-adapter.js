@@ -42,7 +42,7 @@
   const isThisPc = /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(API_BASE);      // 이 PC 안의 주소인지
   const isLocalProxy = isThisPc && new URL(API_BASE).port === '8001';                        // 이 PC의 읽기 전용 중계(8001)를 쓰는지
   // 그 밖의 이 PC 주소(예: http://127.0.0.1:8100)는 wafers-core 로컬 시험 API (run_local.bat).
-  // 쓰기(정비 기록 추가)는 이 PC의 로컬 시험 API 포트(8100)일 때만 허용한다. 운영 서버·중계로는 절대 쓰지 않는다.
+  // 쓰기(정비 기록 추가) 허용 = 이 PC의 로컬 시험 API(8100) 또는 배포 화면(같은 출처, 아래 sameOriginDeploy). 읽기 전용 중계(8001)·다른 주소로는 쓰지 않는다.
   const LOCAL_API_PORT = '8100';
   const localTestApi = /^http:\/\/(127\.0\.0\.1|localhost):8100\/?$/.test(API_BASE) && new URL(API_BASE).port === LOCAL_API_PORT;
   // 배포 Nginx(같은 출처)는 팀 내부 접근 전제로 쓰기를 허용한다. 외부 공개 전에는 deploy/nginx.conf.template 와 함께 다시 잠근다
@@ -744,8 +744,8 @@
     });
   }
 
-  // ===== 쓰기: 정비 기록 1건 추가 (로컬 시험 API 전용) =====
-  // 사람이 다음 조치 카드의 저장 버튼을 눌렀을 때만 부른다. 자동 저장은 없다.
+  // ===== 쓰기: 정비 기록 1건 추가 (로컬 시험 API(8100) 또는 배포 화면 같은 출처일 때만, canWrite) =====
+  // 지금 화면에는 이 함수를 부르는 곳이 없다 (부르던 다음 조치 카드는 화면에서 뺐다). 자동 저장도 없다.
   async function createMaintenanceLog(body) {
     if (!canWrite || state.mode !== 'server') throw new Error('배포 화면(같은 출처) 또는 로컬 시험 API(127.0.0.1:8100)에서만 저장할 수 있습니다');
     const payload = {

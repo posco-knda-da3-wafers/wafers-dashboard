@@ -131,7 +131,7 @@ const demoFactors = {
 const horizonLabels = { six: '향후 3시간', day: '향후 12시간' };
 // 용어 정리(2026-12-11): 확인 대상 → 점검 대상, 우선 → 우선 점검
 const statusLabels = { attention: '점검 대상', work: '미완료 작업', total: '전체', normal: '정상', watch: '관찰', priority: '우선 점검', idle: '대기' };
-// 작업지시 상태 (예시). 상태를 바꾸던 다음 조치 카드는 legacy/removed-cards 에 보관했다.
+// 작업지시 상태 (예시). 상태를 바꾸던 다음 조치 카드는 로컬 전용 legacy/removed-cards 에 보관했다 (저장소에는 없음).
 // '미완료 작업' 필터를 위해, 예전에 그 카드에서 바꿔 브라우저에 남은 상태만 읽어 반영한다.
 const workKey = moduleId => `wafers.option-2-split.work-order.${moduleId}`;
 const workOrderStatusKeys = ['ordered', 'approval_pending', 'rejected', 'approved', 'completed', 'returned'];

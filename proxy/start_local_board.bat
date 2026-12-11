@@ -1,6 +1,6 @@
 @echo off
 REM 2안 대시보드를 로컬 시험 API(wafers-core run_local.bat, http://127.0.0.1:8100)로 연다.
-REM 운영 서버·중계(8001)는 쓰지 않는다. 쓰기는 다음 조치 카드에서 사람이 저장을 누른 정비 기록 1건(POST)뿐이고, 이 로컬 API(8100)로만 간다.
+REM 운영 서버·중계(8001)는 쓰지 않는다. 정비 기록 추가(POST) 함수는 코드에 남아 있지만 지금 화면은 부르지 않아, 이 실행으로 저장되는 것은 없다.
 REM 먼저 C:\DB\wafers-core\run_local.bat 을 켜 두고, 이 파일을 더블클릭한다.
 chcp 65001 >nul
 setlocal

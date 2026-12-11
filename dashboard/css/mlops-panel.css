@@ -3,7 +3,7 @@
  * 기존 --surface·--line·--text·--muted·--mono를 써서 화면 테마를 그대로 따른다.
  * mlops- 접두사 안에서만 꾸며 기존 상태판·모델 대화상자의 배치를 보호한다.
  */
-/* 헤더 아래 운영 지표 줄(.mlops-strip) 스타일은 2026-12-08 화면에서 빼고 legacy/removed-cards/mlops-strip/ 에 보관했다. */
+/* 헤더 아래 운영 지표 줄(.mlops-strip) 스타일은 2026-12-08 화면에서 빼고 로컬 전용 legacy/removed-cards/mlops-strip/ 에 보관했다 (.gitignore 대상이라 저장소에는 없음). */
 .mlops-button {
   padding: 7px 10px;
   min-height: 36px;
