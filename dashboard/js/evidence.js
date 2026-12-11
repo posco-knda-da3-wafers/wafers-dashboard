@@ -127,7 +127,10 @@ function openEvidence(horizon, trigger) {
   byId('evidence-factors').replaceChildren(...(all.hidden ? [] : causes.map(evidenceRow)));
 
   const cutawayFactor = ownFactors?.find(([direction, , , part]) => direction === 'up' && part);
-  evidenceOverlay.showCutaway(cutawayFactor, predictionContext);
+  // 위험 비중 1위 부위가 고장 이력 묶음처럼 단면도 위치가 없으면, 단면도는 다음 순위 부위를 강조한다 → 그 사실을 문구로 알린다 (QA 2026-12-11)
+  const topPart = ownFactors?.find(factor => factor[4]?.kind === 'part');
+  const skipped = cutawayFactor && topPart && topPart !== cutawayFactor && !topPart[3] ? topPart[4].name : null;
+  evidenceOverlay.showCutaway(cutawayFactor, skipped ? `${predictionContext} · 비중 1위 부위(${skipped})는 설비 위치가 없어 다음 순위 부위를 표시` : predictionContext);
   evidenceOpener = trigger;
   lockPageScroll();
   evidenceDrawer.showModal();
