@@ -5,12 +5,12 @@
 // 로그인 기록 저장 키 (sessionStorage). 대시보드 스크립트도 이 이름을 쓴다. login.html 의 SESSION_KEY 와 같아야 한다.
 const WAFERS_SESSION_KEY = 'wafers.option-2.session';
 
-// 로그인 화면 주소: 데이터 출처 설정(?api_base=, ?api=off)과 재생 시점(?replay=)은 로그인 화면을 거쳐도 빠지지 않게 같이 넘긴다
+// 로그인 화면 주소: 데이터 출처 설정(?api_base=, ?api=off)·재생 시점(?replay=)·처음 선택 모듈(?module=)은 로그인 화면을 거쳐도 빠지지 않게 같이 넘긴다
 // (예: 로컬 API 로 연 화면이 로그인 확인·로그아웃 뒤 운영 중계 기본값으로 바뀌지 않게)
 window.wafersLoginUrl = flag => {
   const next = new URLSearchParams(flag);
   const here = new URLSearchParams(location.search);
-  for (const key of ['api_base', 'api', 'replay']) if (here.has(key)) next.set(key, here.get(key));   // login.html 의 CARRY_PARAMS 와 같게
+  for (const key of ['api_base', 'api', 'replay', 'module']) if (here.has(key)) next.set(key, here.get(key));   // login.html 의 CARRY_PARAMS 와 같게
   return './login.html?' + next.toString();
 };
 // [로그인 확인] 이 탭에 로그인 기록(sessionStorage)이 없으면 화면을 그리기 전에 로그인 화면으로 보낸다
