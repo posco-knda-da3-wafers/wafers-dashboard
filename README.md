@@ -71,7 +71,7 @@ wafers-dashboard-live-data/
 ├── proxy/                # 읽기 전용 중계와 실행 파일 (readonly_proxy.py, start_board.bat, start_local_board.bat, run_proxy.bat)
 ├── deploy/               # EC2 배포용 Nginx 설정 (nginx.conf.template, 환경변수 채움)
 ├── docker-compose.yml    # EC2 배포: Nginx 컨테이너로 dashboard/ 제공, /api/·/health는 core로 전달
-├── .github/workflows/    # CI(ci.yml), main 머지 시 EC2 자동 배포(deploy.yml), develop 푸시 시 GitHub Pages 체험판 배포(pages.yml)
+├── .github/workflows/    # CI(ci.yml), main 머지 시 EC2 자동 배포(deploy.yml), main 푸시 시 GitHub Pages 체험판 배포(pages.yml)
 ├── legacy/               # 기존 실행 대시보드 (FastAPI, python preview.py)
 │   └── unused/           # 지금은 쓰지 않는 예전 파일 보관
 ├── docs/                 # 상세 문서, DB 명세, API 예시 (api/)
