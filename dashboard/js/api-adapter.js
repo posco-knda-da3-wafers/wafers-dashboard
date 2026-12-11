@@ -699,6 +699,7 @@
         commit(modules, toolsBody);
         reportWarnings(warnings, '재생 중');
         window.wafersBoard?.refresh();   // 2안 화면 다시 그리기
+        document.dispatchEvent(new CustomEvent('wafers-api:seek', { detail: { minutes } }));   // 모델 목록(헤더 버전)도 이 시점으로 다시 받게 알림
         return true;
       } catch (error) {
         showBanner('warn', '재생 시점을 불러오지 못해 이전 화면을 유지합니다');   // 원인은 아래 콘솔 경고에

@@ -255,6 +255,12 @@
     if (slot) slot.replaceWith(panel); else body.prepend(panel);
     // 재생 시각이 바뀌면 전환 가능 여부도 바뀌므로 모델 창을 열 때마다 다시 조회한다
     document.getElementById('model-open')?.addEventListener('click', () => { if (!busy) { notice.textContent = ''; refresh(); } });
+    // 재생 시점이 바뀌면(처음 불러오기·재생·이동) 운영 중 버전이 달라질 수 있으므로 목록을 다시 받는다.
+    // 예전에는 창을 열 때만 다시 받아, 헤더 버전이 이전 시점 값(v1.0)에 머물렀다. 재생 중 요청이 몰리지 않게 마지막 이동 후 0.8초 뒤 한 번만
+    let seekTimer = null;
+    const refreshSoon = () => { clearTimeout(seekTimer); seekTimer = setTimeout(() => { if (!busy) refresh(); }, 800); };
+    document.addEventListener('wafers-api:ready', refreshSoon);
+    document.addEventListener('wafers-api:seek', refreshSoon);
     refresh();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount, { once: true });

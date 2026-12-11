@@ -88,7 +88,13 @@ function evalWindowText(model) {
 // DB 성능 기록을 쓸 때 건수는 DB 비율이 고정값과 같을 때만 고정값 건수를 붙인다 (DB 에 건수가 없음)
 function modelMetrics() {
   // 서버 목록을 받았으면 그 값만 쓴다. 비어 있으면 고정값으로 메우지 않고 null('서버에 성능 정보 없음')
-  if (modelRegistry) return registryMetrics(registryModel(resolveModel().version));
+  // 단, 서버 목록에 그 버전 성능이 비어 있으면(기준 버전 v1.0 릴리스에 metrics 미기록) 버전별 고정값으로 보인다 (QA 2026-12-11)
+  if (modelRegistry) {
+    const listed = registryMetrics(registryModel(resolveModel().version));
+    if (listed) return listed;
+    const fixedOnly = modelCatalogEntry()?.metrics ?? null;
+    return fixedOnly ? { ...fixedOnly, source: 'fixed' } : null;
+  }
   const fixed = modelCatalogEntry()?.metrics ?? null;
   const server = serverMetrics();
   if (!server) return fixed ? { ...fixed, source: 'fixed' } : null;
@@ -334,7 +340,7 @@ function renderModelInfo() {
     ...(howText ? [['버전 출처', howText]] : []),
     ...(dbName ? [['등록 이름', element('span', 'mono', dbName)]] : []),   // 서버 목록 display_name, 없으면 DB models.model_name
     ...(verdict ? [['재학습 판정', verdict]] : []),
-    ...(statusText ? [['등록 상태', statusText]] : []),
+    ...(statusText ? [['현재 등록 상태', `${statusText} (마지막 시점 기준 · 재생 시점의 운영 여부는 위 '운영 중' 표시)`]] : []),
     ...(Number.isFinite(f2) ? [['F2 점수', `${f2.toFixed(3)} (포착률에 무게를 둔 종합 점수, 0~1)`]] : []),
     ...(entry?.structure ? [['모델 구성', entry.structure]] : []),
     ...(entry?.features ? [['입력 항목', entry.features]] : []),
