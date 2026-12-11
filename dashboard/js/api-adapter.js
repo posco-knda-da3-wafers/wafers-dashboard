@@ -95,7 +95,7 @@
     const text = String(tier ?? '');
     const rule = /^PRESSURE_HIGH_(R\d+)$/.exec(text)?.[1];   // 'PRESSURE_HIGH_R2' → 'R2'
     if (rule) return { horizon: 'rule', rule, title: `고압 규칙 경보 ${rule} 발령` };
-    // 시간 이름은 운영 모델의 예측 구간을 따른다 (6·24시간 모델이면 6·24시간 · board-utils.js HORIZON_HOURS)
+    // 시간 이름은 예측 구간(board-utils.js HORIZON_HOURS: 3·12시간)을 따른다
     const hours = typeof HORIZON_HOURS === 'object' ? HORIZON_HOURS : { six: 3, day: 12 };
     if (text.startsWith('P2')) return { horizon: 'day', title: `${hours.day}시간 위험 경보 발령` };
     return { horizon: 'six', title: `${hours.six}시간 위험 경보 발령` };   // P1 또는 알 수 없으면 짧은 구간으로

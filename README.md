@@ -1,5 +1,8 @@
 # WAFERS 팀별 업무 대시보드
 
+> **온라인 체험판 (48시간 실측 구간 재생)**: [**대시보드 바로 열어보기**](https://posco-knda-da3-wafers.github.io/wafers-dashboard/login.html)
+> 로그인 화면에서 **운영으로 로그인 / 설비로 로그인**을 누르면 백엔드 서버 없이도 `cooling_3h12h_v1.0` 실제 평가 구간 48시간을 **▶ 재생 · 배속 · 슬라이더**로 바로 체험할 수 있습니다.
+
 설비 모듈의 냉각 고장 위험도를 보여 주고, 경보 확인부터 조치 기록까지 운영팀과 설비팀의 업무를 한 화면에서 이어 주는 대시보드입니다.
 
 | 구분 | 위치 | 상태 |
@@ -60,7 +63,7 @@ wafers-dashboard-live-data/
 ├── proxy/                # 읽기 전용 중계와 실행 파일 (start_board.bat, start_local_board.bat, run_proxy.bat)
 ├── deploy/               # EC2 배포용 Nginx 설정 (nginx.conf.template, 환경변수 채움)
 ├── docker-compose.yml    # EC2 배포: Nginx 컨테이너로 dashboard/ 제공, /api/·/health는 core로 전달
-├── .github/workflows/    # CI(ci.yml), main 머지 시 EC2 자동 배포(deploy.yml)
+├── .github/workflows/    # CI(ci.yml), main 머지 시 EC2 자동 배포(deploy.yml), GitHub Pages 체험판 배포(pages.yml)
 ├── legacy/               # 기존 실행 대시보드 (FastAPI, python preview.py)
 │   └── unused/           # 지금은 쓰지 않는 예전 파일 보관
 ├── docs/                 # 상세 문서, DB 명세, API 예시 (api/)
@@ -105,9 +108,9 @@ wafers-dashboard-live-data/
 - **로그인:** 예시 로그인입니다. 인증 API가 필요합니다.
 - **저장:** 경보 확인·조치 기록은 이 브라우저에만 남습니다. 저장 API가 필요합니다.
 - **작업지시·결재, 센서 추이:** 서버 API가 없어 화면에서 뺐습니다(다음 조치 카드 숨김, 센서 카드 보류).
-- **모델 정보 창:** 지금 쓰는 버전은 서버 모델 목록(`GET /api/v1/models`의 `active_version`)을 먼저 따르고, 그 경로가 없는 서버면 예측 응답·`/api/tools`의 버전 이름, 그다음 기준값(`thr_p1`·`thr_p2`)으로 판별합니다. 성능은 서버 목록 값(`metrics['20_tools']`)을 쓰고, 없으면 `model-catalog.js`의 버전별 고정값을 씁니다. 고정값이 있는 버전은 `cooling_3h12h_v1.0`(3시간·12시간, 운영 기준), `d0_unweighted_v1.0`·`d0_unweighted_v1.1`(6시간·24시간, 비교·재학습용)입니다.
-- **운영 기준값:** `cooling_3h12h_v1.0`의 `thr_p1=0.081336`(8.1%), `thr_p2=0.127950`(12.8%)입니다. 성능 고정값의 출처는 wafers-core `outputs/eval_3h12h.json`입니다(`model-catalog.js` 주석 참고).
-- **예측 구간 문구:** 화면 문구는 3시간·12시간 기준입니다. 서버가 6시간·24시간 모델을 운영 버전으로 주면 위험도·기준선·경보 이름이 6시간·24시간으로 바뀌고, 모델 정보 창에 회색 한 줄로 그 사실을 알립니다.
+- **모델 정보 창:** 지금 쓰는 버전은 서버 모델 목록(`GET /api/v1/models`의 `active_version`)을 먼저 따르고, 그 경로가 없는 서버면 예측 응답·`/api/tools`의 버전 이름, 그다음 기준값(`thr_p1`·`thr_p2`)으로 판별합니다. 성능은 서버 목록 값(`metrics['20_tools']`)을 쓰고, 없으면 `model-catalog.js`의 버전별 고정값을 씁니다. 고정값이 있는 버전은 `cooling_3h12h_v1.0`(3시간·12시간, 운영 기준)입니다.
+- **운영 기준값:** `cooling_3h12h_v1.0`의 `thr_p1=0.081336`(8.1%), `thr_p2=0.127950`(12.8%)입니다. 성능 고정값의 출처는 wafers-core `outputs/eval.json`입니다(`model-catalog.js` 주석 참고).
+- **예측 구간 문구:** 화면 문구는 3시간·12시간 기준으로 고정입니다(wafers-core 가 3h·12h 모델만 지원).
 - **CORS:** 메인 서버가 CORS를 허용하지 않아 이 PC의 중계로 우회합니다.
 - **core API(8000) 외부 노출:** core API 는 인증이 없습니다([인수인계](docs/HANDOVER.md) §6). 8000 포트가 외부에 열려 있지 않은지 서버팀이 보안 그룹을 확인해야 합니다.
 - **CI:** PR 검사(`ci.yml`)는 compose·Nginx·JS 문법과 Nginx 스모크만 합니다. 화면 기능 테스트는 아직 없습니다.

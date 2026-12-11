@@ -95,7 +95,7 @@
     return { status: model.status || '—', action: null, label: '전환 불가', why: model.blocked_reason };
   }
 
-  // 서버 표시 이름 'd0_unweighted (6h·24h)' → 'd0_unweighted · 6·24시간 예측'. 영문 약어 대신 우리말 예측 구간으로 적는다 (값은 서버 그대로)
+  // 서버 표시 이름 'cooling_early_warning (3h·12h)' → 'cooling_early_warning · 3·12시간 예측'. 영문 약어 대신 우리말 예측 구간으로 적는다 (값은 서버 그대로)
   function horizonName(name) {
     const match = /^(.*?)\s*\((\d+)h·(\d+)h\)\s*$/.exec(name || '');
     if (!match) return name;

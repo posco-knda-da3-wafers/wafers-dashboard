@@ -35,7 +35,7 @@ const byId = id => document.getElementById(id);
 
 const hourMs = 3600000;
 const CHART_HOURS = 12;   // 추이 그래프 구간(시간). api-adapter.js 는 이 값을 읽어 서버에 같은 구간을 요청한다
-// 화면 문구의 예측 구간(시간): six = 짧은 구간(3시간), day = 긴 구간(12시간)
+// 화면 문구의 예측 구간(시간): six = P1 짧은 구간(3시간), day = P2 긴 구간(12시간). 이름 six/day 는 초기 6h·24h 시안에서 온 내부 이름이다
 const HORIZON_HOURS = { six: 3, day: 12 };
 // 경보가 어느 예측 구간에서 났는지 → '3시간' / '12시간' (서버 경보 등급 P1 → six, P2 → day. 모르면 3시간)
 const alarmHorizonText = alarm => `${HORIZON_HOURS[alarm?.horizon === 'day' ? 'day' : 'six']}시간`;

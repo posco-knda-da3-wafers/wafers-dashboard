@@ -1,0 +1,42 @@
+# GitHub Pages 체험판 자동 배포: dashboard/ 정적 파일만 호스팅 (백엔드 서버 없이 ?api=off 예시 데이터 모드로 열림)
+# EC2 실서버 배포(deploy.yml, main 전용)와는 완전히 분리되어 동작합니다.
+name: Deploy GitHub Pages (Demo)
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - "dashboard/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: 체크아웃
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: GitHub Pages 설정
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - name: 정적 대시보드(dashboard/) 아티팩트 업로드
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: dashboard
+
+      - name: GitHub Pages 배포
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

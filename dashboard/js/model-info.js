@@ -42,7 +42,7 @@ function serverMetrics() {
   const values = { recall: pick('recall_observed'), precision: pick('precision'), faPerWeek: pick('fa_per_week'),
     leadHours: pick('lead_median_hours'), f2: pick('f2_observed') };
   if (Object.values(values).some(value => !Number.isFinite(value))) return null;
-  const target = Number(/FA_([\d.]+)/.exec(rows[0].operating_point ?? '')?.[1]);   // 운영점 이름 FA_1.5 → 목표 1.5회/주
+  const target = Number(/FA_([\d.]+)/.exec(rows[0].operating_point ?? '')?.[1]);   // 운영점 이름 FA_2.0 → 목표 2.0회/주
   return { ...values, faTarget: Number.isFinite(target) ? target : null };
 }
 
@@ -112,15 +112,6 @@ function num(value) {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-// 예측 구간 [짧은, 긴] 을 서버 값에서 읽는다: display_name '(6h·24h)' → 버전 이름 '3h12h' 순. 못 읽으면 null
-function registryHorizons(model) {
-  if (!model) return null;
-  const fromName = /\((\d+)\s*h\s*[·,/]\s*(\d+)\s*h\)/i.exec(model.display_name ?? '');
-  const fromVersion = /(\d+)h_?(\d+)h/i.exec(model.version ?? '');
-  const hit = fromName ?? fromVersion;
-  return hit ? [Number(hit[1]), Number(hit[2])] : null;
-}
-
 // ===== 지금 쓰는 모델 판별 =====
 // 다음 순서로 정한다.
 //  0) 서버 모델 목록(/api/v1/models)의 active_version — 운영 중 버전에 대한 서버의 공식 답
@@ -157,11 +148,9 @@ function modelCatalogEntry() {
   return resolveModel().entry;
 }
 
-// 예측 구간 [짧은, 긴]: 목록 값이 있으면 그 값, 없으면 화면 문구 기준
+// 예측 구간 [짧은, 긴]: 운영 모델은 3시간·12시간 하나뿐이라 화면 문구 기준을 그대로 쓴다
 function modelHorizons() {
-  // 서버 목록의 표시 이름·버전 이름 → 고정 목록 → 화면 문구 기준 순서
-  const resolved = resolveModel();
-  return registryHorizons(registryModel(resolved.version)) ?? resolved.entry?.horizons ?? SCREEN_HORIZONS;
+  return SCREEN_HORIZONS;
 }
 
 // 정밀 기준값: DB models(thr_p1·thr_p2) → 예측 응답 원값 → 버전별 고정값 순서
@@ -183,27 +172,6 @@ function richText(parts) {
   const span = element('span');
   span.append(...parts.map(part => Array.isArray(part) ? element('b', null, part[0]) : part));
   return span;
-}
-
-// ===== 화면 예측 구간 이름 맞추기 (E1 · 2026-12-10) =====
-// 운영 모델이 6·24시간이면 화면의 '향후 3시간·3시간 기준' 이름을 6·24시간으로 바꾼다 (값은 서버 p1·p2 그대로, 이름만).
-// HORIZON_HOURS·horizonLabels(board-utils.js·board-data.js)를 고치고 고정 글자(index.html)를 바꾼 뒤 화면을 다시 그린다.
-function applyScreenHorizons(short, long) {
-  if (!Number.isFinite(short) || !Number.isFinite(long)) return;
-  if (HORIZON_HOURS.six === short && HORIZON_HOURS.day === long) return;
-  HORIZON_HOURS.six = short;
-  HORIZON_HOURS.day = long;
-  horizonLabels.six = `향후 ${short}시간`;
-  horizonLabels.day = `향후 ${long}시간`;
-  // ⓘ 단추가 붙어 있을 수 있으므로 첫 글자 마디만 바꾼다
-  const setLead = (el, text) => {
-    const textNode = el && [...el.childNodes].find(child => child.nodeType === Node.TEXT_NODE && child.nodeValue.trim());
-    if (textNode) textNode.nodeValue = text; else if (el) el.prepend(text);
-  };
-  setLead(document.querySelector('.reading.series-six dt'), horizonLabels.six);
-  setLead(document.querySelector('.reading.series-day dt'), horizonLabels.day);
-  setLead(document.querySelector('.risk-brief-now .risk-brief-label'), `현재 ${short}시간 위험도`);
-  setTimeout(() => window.wafersBoard?.refresh?.(), 0);   // 기준선 이름·경보 문구 다시 그리기 (처음 그릴 때는 아직 없어도 됨)
 }
 
 // ===== 성능 카드 4개 =====
@@ -271,7 +239,6 @@ function renderModelInfo() {
   const entry = resolved.entry;
   model.version = resolved.version ?? '';   // 헤더·창에 보일 버전. 판별 못 하면 '확인 불가' 대신 비워 둔다 (헤더는 '모델'만 · 2026-12-10)
   const [short, long] = modelHorizons();
-  applyScreenHorizons(short, long);   // 6·24시간 모델이면 화면 위험도·기준 이름도 6·24시간으로 (E1)
   const minutes = model.debounceSteps * model.stepMinutes;   // 연속 판정에 걸리는 시간 (분)
   byId('header-model-version').textContent = model.version;
 
@@ -283,17 +250,10 @@ function renderModelInfo() {
   const isActive = typeof listed?.is_active === 'boolean' ? listed.is_active : model.isActive;
   byId('model-state').textContent = isActive ? '운영 중' : '비활성';
   byId('model-desc').replaceChildren(richText([`${model.stepMinutes}분마다 장비별로 `, [`향후 ${short}시간`], '·', [`향후 ${long}시간`], ' 안에 냉각 고장이 날 위험도를 계산합니다.']));
-  // 버전이 화면 문구와 다른 예측 구간이거나 목록에 없으면 한 줄 알린다
+  // 설비별로 버전이 섞였을 때만 한 줄 알린다
   const notice = byId('model-notice');
   notice.hidden = true;
-  notice.classList?.remove('is-info');
   // '정보를 찾지 못했다·비워 둔다' 류 안내는 띄우지 않는다 (빈 값은 해당 칸을 숨겨 처리 · 2026-12-10).
-  // 화면 기준(3·12시간)과 다른 예측 구간 버전이면 사실만 회색 한 줄로 (화면 이름도 그 구간으로 바뀌었음을 알림)
-  if ([short, long].join() !== SCREEN_HORIZONS.join()) {
-    notice.textContent = `${short}시간·${long}시간 예측 버전입니다. 화면의 위험도와 기준도 ${short}시간·${long}시간 기준으로 표시합니다.`;
-    notice.classList?.add('is-info');
-    notice.hidden = false;
-  }
   // 설비별 버전 안내 (서버 active_tools · available_tools · tool_count)
   //  - active_tools    : 이 시점에 이 버전 예측 기록이 있는 설비 수
   //  - available_tools : 이 시점에 예측 기록이 있는 설비 수 (버전 무관)
@@ -308,8 +268,7 @@ function renderModelInfo() {
     const withData = availableTools ?? toolCount;
     if (activeTools > 0 && activeTools < withData) {
       const mixed = `기록이 있는 설비 ${withData}대 중 ${activeTools}대가 이 버전을 쓰고, 나머지 ${withData - activeTools}대는 다른 버전 값입니다.`;
-      notice.textContent = notice.hidden ? mixed : `${notice.textContent} ${mixed}`;
-      notice.classList?.remove('is-info');   // 실제 버전이 섞였을 때는 노란 경고로
+      notice.textContent = mixed;
       notice.hidden = false;
     }
   }
@@ -342,7 +301,7 @@ function renderModelInfo() {
     ['고압 재가동 규칙', model.pressureRules.join(' · ')]
   ]);
   const f2 = modelMetrics()?.f2;
-  // 표시 이름의 '(6h·24h)' 약어는 '· 6·24시간'으로 풀어 쓴다 (버전 표와 같은 표기 · 2026-12-10)
+  // 표시 이름의 '(3h·12h)' 약어는 '· 3·12시간'으로 풀어 쓴다 (버전 표와 같은 표기 · 2026-12-10)
   const dbName = (listed?.display_name ?? modelServer?.active?.model_name ?? null)?.replace(/\s*\((\d+)h·(\d+)h\)\s*$/, ' · $1·$2시간') ?? null;
   // 승격 판정 (서버 gate_verdict · gate.reason)
   // 재학습 판정: 버전 표의 '판정' 칸과 같은 말(통과·거절·기준)로 맞춘다 (예전 '보류(거절)'·'판정 없음')

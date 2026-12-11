@@ -12,8 +12,6 @@
 .model-desc b { color: var(--text); }
 .model-notice { margin: 2px 0 0; padding: 6px 10px; border: 1px solid var(--banner-warn-line, var(--watch-border)); border-radius: 3px;
   color: var(--banner-warn-text, var(--text)); background: var(--banner-warn-bg, var(--watch-tile)); font-size: 12px; line-height: 1.5; }
-/* 경고가 아닌 사실 안내 (예: 6·24시간 예측 버전) → 노란색 대신 회색 · 2026-12-10 */
-.model-notice.is-info { border-color: var(--line); color: var(--muted); background: transparent; }
 .model-section[hidden], .model-version[hidden] { display: none; }
 
 /* 경보 기준: 꼬리표 + 문장 */
