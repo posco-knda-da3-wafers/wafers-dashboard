@@ -1,4 +1,4 @@
-// 설비 상태판·상태 필터·좁은 화면 배치·기준 시각 표시, 재생 막대가 부르는 다시 그리기(refreshBoard).
+// 모듈별 현황·상태 필터·좁은 화면 배치·기준 시각 표시, 재생 막대가 부르는 다시 그리기(refreshBoard).
 // 일반 script(전역 범위 공유): 최상위 이름이 다른 파일과 겹치면 안 된다. 로드 순서는 index.html 참고.
 'use strict';
 
@@ -79,8 +79,8 @@ function renderBoard() {
 
     const button = element('button', `module status-${module.status}`);
     button.type = 'button';
-    button.setAttribute('aria-label', `${module.id} ${statusLabels[module.status]}${module.status === 'idle' ? ' · 비가동, 위험도 판단 보류' : ''}`);
-    if (module.status === 'idle') button.title = '대기: 비가동이라 위험도 판단을 보류한 상태';   // 마우스를 올리면 뜻 표시
+    button.setAttribute('aria-label', `${module.id} ${statusLabels[module.status]}${module.status === 'idle' ? ' · 30분 넘게 기록이 없어 위험도를 계산하지 않음' : ''}`);
+    if (module.status === 'idle') button.title = '대기: 30분 넘게 기록이 없어 위험도를 계산하지 않는 상태';   // 마우스를 올리면 뜻 표시
     button.setAttribute('aria-controls', 'trend-top risk-brief trend history');
     button.append(element('b', 'mono', module.id.slice(2)), element('span', null, statusLabels[module.status]));
     button.addEventListener('click', () => {
@@ -112,7 +112,7 @@ function setFilter(status, announce = true, keepId = null) {
 
   const hasMatches = matches.length > 0;
   const overview = `${label} · ${matchingGroups.size}호기, 모듈 ${matches.length - (kept ? 1 : 0)}개${kept ? ` · ${kept.id}는 보던 모듈이라 유지` : ''}`;
-  const emptyMessage = status === 'attention' ? '현재 관찰·우선 점검 대상 없음'
+  const emptyMessage = status === 'attention' ? '현재 점검 대상(관찰·우선 점검) 없음'
     : status === 'work' ? '현재 미완료 작업 없음'
     : '해당 상태의 모듈이 없습니다.';
   byId('equipment-note').textContent = overview;
@@ -136,8 +136,9 @@ function renderSnapshot() {
   const snapshotTime = kstTime.format(snapshotAt);
   const headerSnapshotTime = byId('header-snapshot-time');
   headerSnapshotTime.dateTime = demo.snapshot;
-  // 헤더 하나에 날짜(월.일)와 시각을 함께 적고, 제목줄의 '데이터 기준일'은 숨긴다 (기준 시각 반복 줄이기 · 2026-12-10)
-  headerSnapshotTime.textContent = `${kstDate.format(snapshotAt).slice(5).replace('-', '.')} ${snapshotTime}`;
+  // 헤더 하나에 날짜와 시각을 함께 적고, 제목줄의 '데이터 기준일'은 숨긴다 (기준 시각 반복 줄이기 · 2026-12-10)
+  // 연도까지 적어 조치 기록(YYYY.MM.DD)과 표기를 맞춘다 (용어 정리 27 · 2026-12-11)
+  headerSnapshotTime.textContent = `${kstDate.format(snapshotAt).replaceAll('-', '.')} ${snapshotTime}`;
   const trendPredictionTime = byId('trend-prediction-time');
   trendPredictionTime.dateTime = demo.snapshot;
   trendPredictionTime.textContent = snapshotTime;
@@ -159,7 +160,7 @@ function refreshBoard() {
   const keepId = selected?.id;
   renderSnapshot();
   renderModelInfo();   // 뒤늦게 받은 서버 기준값(thr_p1·thr_p2)이 모델 정보 창의 경보 기준 문장에도 반영되게
-  // 상태판을 새 상태로 다시 만든다
+  // 모듈별 현황을 새 상태로 다시 만든다
   byId('summary').replaceChildren();
   byId('module-grid').replaceChildren();
   filterButtons.clear();

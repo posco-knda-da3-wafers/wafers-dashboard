@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="설비 상태와 위험도 추이를 나란히 보는 WAFERS 설비 운영 현황">
-  <title>설비 운영 현황 · 좌우 관제형 | WAFERS</title>
+  <title>설비 운영 현황 | WAFERS</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2326271f'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23d7f68a' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='5.5' fill='none' stroke='%23d7f68a' stroke-width='1.6' opacity='.6'/%3E%3Cpath d='M8 25 24 7' stroke='%23d7f68a' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">   <!-- 탭 아이콘 (용어 정리 31: favicon 404 해소) -->
   <!-- 로그인 확인: 화면을 그리기 전에 실행되도록 head 에서 바로 읽는다 (defer·async 금지) -->
   <script src="./js/theme.js?v=20261208a"></script>   <!-- 테마: 화면 그리기 전에 정한다 -->
   <script src="./js/auth-guard.js?v=20261209p"></script>
@@ -18,7 +19,7 @@
   <link rel="stylesheet" href="./css/mlops-panel.css?v=20261209r">
   <link rel="stylesheet" href="./css/model-info.css?v=20261210p">   <!-- 모델 정보 창 간소화판 -->
   <link rel="stylesheet" href="./css/guide-overlay.css?v=20261209a">   <!-- 화면 안내 오버레이 (3단계). 이 줄과 아래 guide-overlay.js 줄을 지우면 안내만 빠진다 -->
-  <link rel="stylesheet" href="./css/help-tips.css?v=20261209b">   <!-- 기능별 ⓘ 설명 말풍선. 이 줄과 아래 help-texts.js·help-tips.js 두 줄을 지우면 ⓘ 만 빠진다 -->
+  <link rel="stylesheet" href="./css/help-tips.css?v=20261211a">   <!-- 기능별 ⓘ 설명 말풍선. 이 줄과 아래 help-texts.js·help-tips.js 두 줄을 지우면 ⓘ 만 빠진다 -->
 </head>
 <body id="overview">
   <a class="skip-link" href="#dashboard">본문 바로가기</a>
@@ -51,12 +52,12 @@
         <h1>설비 운영 현황</h1>
         <div class="masthead-controls">
           <button class="filter-toggle" id="filter-toggle" type="button" aria-expanded="false" aria-controls="filter-panel">
-            <span id="filter-label">상태 필터 · 확인 대상</span><span class="filter-chevron" aria-hidden="true"></span>
+            <span id="filter-label">상태 필터 · 점검 대상</span><span class="filter-chevron" aria-hidden="true"></span>
           </button>
           <span class="priority-count status-priority">우선 점검 <strong class="mono" id="priority-count"></strong></span>
         </div>
       </div>
-      <p class="snapshot" hidden>데이터 기준일 <time class="mono" id="snapshot"></time></p>   <!-- 날짜는 헤더 '기준 MM.DD HH:MM'에 합침 (2026-12-10) -->
+      <p class="snapshot" hidden>데이터 기준일 <time class="mono" id="snapshot"></time></p>   <!-- 날짜는 헤더 '기준 YYYY.MM.DD HH:MM'에 합침 (2026-12-10, 연도 표시 2026-12-11) -->
     </div>
 
     <!-- 모듈 상태 집계 및 필터 -->
@@ -65,28 +66,28 @@
     </section>
 
     <div class="dashboard-grid is-filtered" id="equipment-layout">
-      <!-- 왼쪽 설비 상태판 -->
+      <!-- 왼쪽 모듈별 현황 -->
       <div class="equipment-stack" id="equipment-stack">
         <section class="equipment" id="equipment" aria-labelledby="equipment-title">
           <div class="section-heading">
-            <h2 id="equipment-title">설비 상태판</h2>
+            <h2 id="equipment-title">모듈별 현황</h2>
             <p class="section-note" id="equipment-note">모듈 선택 시 위험도와 조치 기록이 바뀝니다.</p>
           </div>
           <ul id="module-grid" class="equipment-grid"></ul>
           <p id="equipment-empty" class="equipment-empty" hidden></p>
         </section>
 
-        <!-- 위험도 변화 · 권장 조치 (예전 다음 조치 카드 자리. 그 카드는 legacy/removed-cards 에 보관). 화면이 가진 읽기 데이터만 쓴다 (저장·쓰기 없음).
-             위: 현재 3시간 위험도, 기준 시간 전 대비 증감(RISK_DELTA_HOURS), 경보 발령 후 경과 시간
+        <!-- 위험도 요약 · 권장 조치 (예전 다음 조치 카드 자리. 그 카드는 legacy/removed-cards 에 보관). 화면이 가진 읽기 데이터만 쓴다 (저장·쓰기 없음).
+             위: 향후 3시간 위험도, 기준 시간 전 대비 증감(RISK_DELTA_HOURS), 경보 발령 후 경과 시간
              아래: 경보 상세의 위험을 올린 부위 상위 3곳과 권장 조치. 재생 막대로 과거를 보면 그 시점 기준으로 다시 계산한다. -->
         <section class="next-action risk-brief" id="risk-brief" aria-labelledby="risk-brief-title">
           <div class="section-heading">
-            <h2 id="risk-brief-title">위험도 변화</h2>
+            <h2 id="risk-brief-title">위험도 요약</h2>
             <span class="next-action-module mono" id="risk-brief-module"></span>
           </div>
           <div class="risk-brief-summary" id="risk-brief-summary">
             <div class="risk-brief-now">
-              <span class="risk-brief-label">현재 3시간 위험도</span>
+              <span class="risk-brief-label">향후 3시간 위험도</span>
               <strong class="risk-brief-value mono" id="risk-brief-now"></strong>
             </div>
             <div class="risk-brief-delta">
@@ -125,7 +126,7 @@
               <p id="trend-alarm" class="trend-context trend-alarm status-priority" hidden>
                 <button class="trend-alarm-trigger" id="trend-alarm-trigger" type="button" aria-pressed="false" aria-controls="chart chart-marker" disabled>
                   <span><time id="trend-alarm-time" class="mono"></time> <span id="trend-alarm-kind">경보 발령</span><span id="trend-alarm-issued"> · 당시 <span id="trend-alarm-horizon">3시간</span> <strong id="trend-alarm-risk" class="mono"></strong></span></span>
-                  <span class="trend-alarm-hint">차트에 표시</span>
+                  <span class="trend-alarm-hint">그래프에서 보기</span>
                 </button>
               </p>
               <!-- 경보 확인: 확인 전 버튼 → 확인 후 확인자·시각 (ERD alarms.ack_by, ack_at) -->
@@ -167,7 +168,7 @@
                 <ul class="thresholds" aria-label="그래프 기준선">
                   <li id="limit-six"></li>
                   <li id="limit-day"></li>
-                  <li class="legend-standby" id="limit-standby" hidden>설비 대기</li>
+                  <li class="legend-standby" id="limit-standby" hidden>대기</li>
                 </ul>
                 <div class="chart-caption-tools">
                   <p id="chart-period"></p>
@@ -228,7 +229,7 @@
             <label class="history-form-content">조치 내용<textarea class="history-control" name="content" rows="2" maxlength="1000" required></textarea></label>
             <p class="history-form-error" id="history-form-error" role="alert" hidden></p>
             <div class="history-form-actions">
-              <span class="section-note">시안 · 이 브라우저에 저장</span>
+              <span class="section-note">이 브라우저에만 저장됩니다</span>
               <button class="history-control" id="history-cancel" type="button">취소</button>
               <button class="history-control" type="submit">저장</button>
             </div>
@@ -254,7 +255,7 @@
          이전 본문(개요·판정 규칙 표·성능 표·학습 구성)은 _backup/model-popup-20261209/index.html -->
     <div class="model-dialog-body">
       <section class="model-section" aria-labelledby="model-now-title">
-        <h3 id="model-now-title">지금 쓰는 모델</h3>
+        <h3 id="model-now-title">운영 중인 모델</h3>
         <div class="model-card">
           <div class="model-card-row">
             <span class="model-name" id="model-name"></span>
@@ -266,12 +267,12 @@
         </div>
       </section>
       <section class="model-section" aria-labelledby="model-rules-title">
-        <h3 id="model-rules-title">경보는 언제 울리나요</h3>
+        <h3 id="model-rules-title">경보 기준</h3>
         <ul class="model-rule-list" id="model-rules"></ul>
       </section>
       <!-- 성능: DB·API에 화면용 값이 없어 버전별 고정값(model-catalog.js) -->
       <section class="model-section" aria-labelledby="model-perf-title">
-        <h3 id="model-perf-title">얼마나 잘 맞나요</h3>
+        <h3 id="model-perf-title">모델 성능</h3>
         <div class="model-kpis" id="model-kpis"></div>
         <p class="model-perf-scope" id="model-perf-scope"></p>
       </section>
@@ -311,16 +312,16 @@
     <div class="evidence-cutaway-stage" hidden>
       <section class="evidence-cutaway-card" aria-labelledby="evidence-cutaway-title" hidden>
         <header class="evidence-cutaway-header">
-          <h3 id="evidence-cutaway-title">추정 점검 위치</h3>
+          <h3 id="evidence-cutaway-title">점검 권장 위치</h3>
           <p class="evidence-cutaway-context"></p>
         </header>
-        <iframe class="evidence-cutaway-frame" title="설비 절면도" tabindex="-1"></iframe>
+        <iframe class="evidence-cutaway-frame" title="설비 단면도" tabindex="-1"></iframe>
       </section>
     </div>
     <div class="evidence-panel">
       <header class="evidence-header">
-        <h2 id="evidence-title">산출 근거</h2>
-        <button class="evidence-close" id="evidence-close" type="button" aria-label="산출 근거 닫기" autofocus>×</button>
+        <h2 id="evidence-title">예측 근거</h2>
+        <button class="evidence-close" id="evidence-close" type="button" aria-label="예측 근거 닫기" autofocus>×</button>
       </header>
       <div class="evidence-content">
         <div class="evidence-summary">
@@ -332,7 +333,7 @@
           </dl>
         </div>
         <details class="evidence-cutaway-fold" hidden>
-          <summary>절면도 보기</summary>
+          <summary>단면도 보기</summary>
         </details>
         <!-- 근거 요약 (C안): 부위별 위험 비중 막대 1줄 + 높임·낮춤 상위 요인 + 전체 요인 접기. 모델 설명은 모델 정보 창에서 본다 -->
         <section class="evidence-section" id="evidence-parts" aria-labelledby="evidence-parts-title" hidden>
@@ -342,7 +343,7 @@
           <p class="evidence-action" id="evidence-action"></p>
         </section>
         <section class="evidence-section" aria-labelledby="evidence-factors-title">
-          <div class="evidence-heading"><h3 id="evidence-factors-title">위험을 바꾼 요인</h3><span class="evidence-sample">시연용 예시</span></div>
+          <div class="evidence-heading"><h3 id="evidence-factors-title">주요 영향 요인</h3><span class="evidence-sample">시연용 예시</span></div>
           <p id="evidence-example-note">요인과 방향은 화면 확인용 예시입니다.</p>
           <p class="evidence-group is-up" id="evidence-up-title" hidden></p>
           <ul class="evidence-rows" id="evidence-up" aria-labelledby="evidence-up-title"></ul>
@@ -357,35 +358,35 @@
     </div>
   </dialog>
 
-  <script src="./js/evidence-cutaway.js?v=20261210p"></script>
+  <script src="./js/evidence-cutaway.js?v=20261211a"></script>
   <!-- GitHub Pages 정적 체험판용 48시간 실측 재생 (EC2 실서버·로컬 API에서는 즉시 종료, 영향 0) -->
   <script src="./js/static-replay.js?v=20261210a"></script>
   <!-- 서버 조회 연결 층 (조회 + 팀 내부 쓰기). 이 줄과 api-adapter.js 를 지우면 예시 데이터 화면으로 돌아간다 -->
-  <script src="./js/api-adapter.js?v=20261210p"></script>
+  <script src="./js/api-adapter.js?v=20261211a"></script>
   <!-- 재생 막대 (서버 데이터일 때만 헤더에 나타남). 이 줄과 replay-bar.js 를 지우면 재생 막대만 빠진다.
        ?v= 는 브라우저가 예전 파일을 쓰지 않게 하는 표시: 파일을 고치면 값을 바꾼다 -->
   <script src="./js/replay-bar.js?v=20261208c"></script>
   <!-- 화면 스크립트: 일반 script 여러 개 (file:// 더블클릭 실행 유지, ES 모듈 import 금지).
        순서 규칙: board-utils → board-data → board-state 는 먼저(읽는 즉시 서로의 값을 씀), bootstrap 은 맨 마지막.
        나머지는 함수 정의만 있어 순서가 자유롭지만 이 순서를 유지한다. 모든 파일이 같은 전역 범위를 쓰므로 최상위 이름이 겹치면 안 된다. -->
-  <script src="./js/board-utils.js?v=20261210n"></script>
-  <script src="./js/board-data.js?v=20261210p"></script>
+  <script src="./js/board-utils.js?v=20261211a"></script>
+  <script src="./js/board-data.js?v=20261211a"></script>
   <script src="./js/board-state.js?v=20261209a"></script>
-  <script src="./js/board.js?v=20261210p"></script>
-  <script src="./js/model-catalog.js?v=20261210d"></script>   <!-- 모델 버전별 고정 설명값 (model-info.js 가 읽음) -->
-  <script src="./js/model-info.js?v=20261210r"></script>
-  <script src="./js/risk-panel.js?v=20261210p"></script>
+  <script src="./js/board.js?v=20261211a"></script>
+  <script src="./js/model-catalog.js?v=20261211a"></script>   <!-- 모델 버전별 고정 설명값 (model-info.js 가 읽음) -->
+  <script src="./js/model-info.js?v=20261211a"></script>
+  <script src="./js/risk-panel.js?v=20261211a"></script>
   <script src="./js/evidence.js?v=20261210p"></script>
-  <script src="./js/show-module.js?v=20261210p"></script>
-  <script src="./js/history.js?v=20261210n"></script>
+  <script src="./js/show-module.js?v=20261211a"></script>
+  <script src="./js/history.js?v=20261211a"></script>
   <script src="./js/alarm-ack.js?v=20261208a"></script>
-  <script src="./js/chart.js?v=20261210p"></script>
-  <script src="./js/bootstrap.js?v=20261209p"></script>
-  <script src="./js/mlops-panel.js?v=20261210p"></script>
+  <script src="./js/chart.js?v=20261211a"></script>
+  <script src="./js/bootstrap.js?v=20261211a"></script>
+  <script src="./js/mlops-panel.js?v=20261211a"></script>
   <!-- 화면 안내 오버레이: 로그인 후 첫 접속에 1회 자동 표시, 헤더 ? 버튼으로 다시 열기. 화면 파일을 읽기만 한다 -->
-  <script src="./js/guide-overlay.js?v=20261209p"></script>
+  <script src="./js/guide-overlay.js?v=20261211a"></script>
   <!-- 기능별 ⓘ 설명 말풍선: 문구는 help-texts.js 한 곳에서 고친다 (문구 파일을 먼저 읽는다). 화면 파일을 읽기만 한다 -->
-  <script src="./js/help-texts.js?v=20261210p"></script>
-  <script src="./js/help-tips.js?v=20261209p"></script>
+  <script src="./js/help-texts.js?v=20261211a"></script>
+  <script src="./js/help-tips.js?v=20261211a"></script>
 </body>
 </html>

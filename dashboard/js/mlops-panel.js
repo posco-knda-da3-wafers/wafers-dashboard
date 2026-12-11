@@ -85,13 +85,13 @@
     if (model.is_active) return { status: '운영 중', action: null, label: '운영 중' };
     if (!trained) return { status: '학습 전', action: null, label: '학습 전', why: model.blocked_reason || '재생 시각에 아직 학습되지 않은 버전입니다' };
     if (model.can_rollback) return { status: '직전 운영', action: 'rollback', label: '롤백' };
-    // 판정 '거절' 버전은 서버가 can_activate 를 줘도 '후보 (판정 통과)'로 적지 않는다 (판정 칸과 모순 · 2026-12-10)
+    // 판정 '미통과' 버전은 서버가 can_activate 를 줘도 '후보 (판정 통과)'로 적지 않는다 (판정 칸과 모순 · 2026-12-10)
     const rejected = model.gate_verdict === 'hold' || model.status === 'rejected';
-    if (rejected && (model.can_activate || model.requires_force)) return { status: '판정 거절', action: 'force', label: '강제 전환', why: model.blocked_reason || '승격 판정을 통과하지 못한 버전입니다' };
-    if (rejected) return { status: '판정 거절', action: null, label: '전환 불가', why: model.blocked_reason };
+    if (rejected && (model.can_activate || model.requires_force)) return { status: '승격 미통과', action: 'force', label: '강제 전환', why: model.blocked_reason || '승격 판정을 통과하지 못한 버전입니다' };
+    if (rejected) return { status: '승격 미통과', action: null, label: '전환 불가', why: model.blocked_reason };
     // 판정을 거친(통과) 버전만 '판정 통과', 첫 학습 기준 버전은 그냥 '후보'
     if (model.can_activate) return { status: model.gate_verdict === 'promote' ? '후보 (판정 통과)' : '후보', action: 'activate', label: '전환' };
-    if (model.requires_force) return { status: model.status === 'rejected' ? '판정 거절' : '후보 (미판정)', action: 'force', label: '강제 전환', why: model.blocked_reason };
+    if (model.requires_force) return { status: model.status === 'rejected' ? '승격 미통과' : '후보 (미판정)', action: 'force', label: '강제 전환', why: model.blocked_reason };
     return { status: model.status || '—', action: null, label: '전환 불가', why: model.blocked_reason };
   }
 
@@ -112,7 +112,7 @@
 
   function verdictText(model) {
     if (model.gate_verdict === 'promote') return '통과';
-    if (model.gate_verdict === 'hold') return '거절';
+    if (model.gate_verdict === 'hold') return '미통과';   // 용어 정리 16: 거절 → 미통과
     return model.cycle === 0 || model.parent_version == null ? '기준' : '미판정';
   }
 
@@ -127,7 +127,7 @@
     const minutes = replayMinutes();
     asOfText = isLive ? (minutes === null ? '마지막 시점' : `재생 ${minutes.toLocaleString('ko-KR')}분 시점`) : '';
     panel.querySelector('[data-scope]').textContent = isLive
-      ? `기준: ${asOfText} · 지표는 각 버전의 판정 평가 구간, 20대 기준`
+      ? `기준: ${asOfText} · 지표는 각 버전의 판정 평가 구간, 모듈 20개 기준`
       : '';
     panel.querySelector('[data-mode]').textContent = !isLive ? ''
       // 읽기 전용 중계(:8001)·다른 출처 API 는 조회만 된다. 화면에는 주소·서버 설정 이름 없이 한 줄로 알린다
@@ -146,10 +146,11 @@
       if (model.is_active && model.tool_count) {
         const withData = model.available_tools ?? model.tool_count;   // available_tools 가 없는 옛 서버는 전체 설비 수로 본다
         const coverage = withData < model.tool_count ? ` (기록 ${withData}/${model.tool_count})` : '';
-        status.append(node('small', `${model.active_tools}/${withData}대${coverage}`));
+        status.append(node('small', `모듈 ${model.active_tools}/${withData}개${coverage}`));
       }
       const verdict = node('td', verdictText(model));
-      if (model.gate?.reason) { verdict.title = model.gate.reason; verdict.append(node('small', model.gate.reason)); }
+      // 서버 사유의 재현율·퇴행·20대는 화면 용어(포착률·하락·모듈 20개)로 바꿔 보여 준다 (model-info.js plainGateReason)
+      if (model.gate?.reason) { const reason = plainGateReason(model.gate.reason); verdict.title = reason; verdict.append(node('small', reason)); }
       row.append(identity, status, node('td', `${percent(model.recall)} / ${fixed(model.f2, 3)}`), node('td', fixed(model.fa_per_tool_week, 2)), verdict);
       const action = node('td');
       const button = node('button', state.label, 'mlops-button');
@@ -192,7 +193,7 @@
     const title = node('h2', kind === 'rollback' ? `${model.version} 로 롤백할까요?` : force ? `${model.version} 를 강제 전환할까요?` : `${model.version} 로 전환할까요?`);
     title.id = 'mlops-confirm-title';
     dialog.append(title, node('p', `${asOfText}의 다음 순간부터 모든 설비(학습된 설비만)에 적용합니다. 그 이전 기록은 바뀌지 않습니다.`));
-    if (model.gate?.reason) dialog.append(node('p', `승격 판정: ${verdictText(model)} — ${model.gate.reason}`));
+    if (model.gate?.reason) dialog.append(node('p', `승격 판정: ${verdictText(model)} — ${plainGateReason(model.gate.reason)}`));
     let reasonBox = null;
     if (force) {
       dialog.append(node('p', '판정을 통과하지 못한 버전입니다. 전환 사유를 남겨야 합니다 (감사 이력에 기록).'));
@@ -220,7 +221,7 @@
         const result = await request(`/api/v1/models/${encodeURIComponent(model.version)}/activate`,
           { ...(minutes === null ? {} : { replay_minutes: minutes }), reason, force });
         const skipped = result.skipped_tools?.not_trained_yet?.length ?? 0;
-        notice.textContent = `${result.active_version} ${result.action === 'rollback' ? '롤백' : '전환'} 완료 · ${result.switched_tools?.length ?? 0}대 적용`
+        notice.textContent = `${result.active_version} ${result.action === 'rollback' ? '롤백' : '전환'} 완료 · 모듈 ${result.switched_tools?.length ?? 0}개 적용`
           + (skipped ? ` · 학습 전 ${skipped}대 제외` : '')
           + ' · 지금 시각의 다음 순간부터 적용되므로, 재생을 진행하면 그래프에 전환 지점과 새 버전 값이 나타납니다';
         dialog.close();

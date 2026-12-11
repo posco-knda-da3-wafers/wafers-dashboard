@@ -11,7 +11,8 @@
  * - 주소 바꾸기: 아래 DEFAULT_API_BASE 한 곳만 고친다 (또는 화면 주소에 ?api_base=...).
  *   기본값: 배포(Nginx)에서는 같은 출처, 로컬(file://·포트 지정)에서는 이 PC의 읽기 전용 중계.
  * - 끄기: 주소 뒤에 ?api=off 를 붙이면 서버를 부르지 않고 예시 데이터로 연다.
- * - 재생 시점: 재생 막대(replay-bar.js)가 seek(분)으로 바꾼다. ?replay=2880 처럼 주소로 정할 수도 있다 (없으면 항상 처음 시점 = 맨 왼쪽, 시연용).
+ * - 재생 시점: 재생 막대(replay-bar.js)가 seek(분)으로 바꾼다. ?replay=2880 처럼 주소로 정할 수도 있다
+ *   (없으면 시연 시작 시점 START_AT = 2019.03.08 01:10 KST 에서 연다. 경보가 있는 때 · 용어 정리 29, 2026-12-11).
  */
 (() => {
   'use strict';
@@ -392,9 +393,28 @@
     }
   }
 
-  function savedReplayMinutes() {
+  // 시연 시작 시점 (KST). 로그인 직후든 새로고침(F5)이든 이 시점에서 연다 → 첫 화면에 경보가 있는 모듈이 보인다 (용어 정리 29)
+  // 바꾸려면 이 값만 고친다. 데이터 범위 밖이면 가까운 끝(처음·마지막)으로 맞춘다
+  const START_AT = '2019-03-08T01:10:00+09:00';
+  async function savedReplayMinutes() {
     if (replay !== null && replay !== '') return Number(replay);          // 주소의 ?replay= 가 우선
-    return 0;   // 시연용: 로그인 직후든 새로고침(F5)이든 항상 맨 왼쪽(처음 시점)에서 시작 → 재생 버튼만 누르면 된다
+    try {
+      // 재생 시작점(replay_minutes=0)의 기준 시각과 재생 범위를 받아 START_AT 이 몇 분째인지 계산한다 (GET 2건)
+      const [startBody, startSummary] = await Promise.all([
+        getJson('/api/tools', { replay_minutes: 0 }),
+        getJson('/api/fleet/summary', { replay_minutes: 0 })
+      ]);
+      const origin = Date.parse(startBody?.tools?.find(tool => tool?.as_of)?.as_of ?? '');   // 재생 시작점 시각 (모든 설비 같음)
+      const target = Date.parse(START_AT);
+      if (!Number.isFinite(origin) || !Number.isFinite(target)) return 0;   // 시각을 못 읽으면 예전처럼 맨 왼쪽
+      const max = readMax(startSummary);
+      const step = TREND_STEP_MINUTES;                                       // 예측 간격(10분) 칸에 맞춘다
+      const minutes = Math.round((target - origin) / 60000 / step) * step;
+      return Math.max(0, max === null ? minutes : Math.min(max, minutes));   // 범위 밖이면 끝으로
+    } catch (error) {
+      console.warn('[api-adapter] 시작 시점 계산 실패, 처음 시점에서 엽니다:', error);
+      return 0;
+    }
   }
 
   // 추이 응답을 모듈에 넣는다 (그래프·연속 초과 계산용 배열)
@@ -538,9 +558,9 @@
     const all = Array.isArray(toolsBody?.tools) ? toolsBody.tools : [];
     // 장비 번호가 없는 행(null·빈 값)은 화면에 둘 자리가 없으므로 빼고 알린다. 한 행 때문에 전체가 예시 모드로 떨어지지 않게
     const tools = all.filter(tool => typeof tool?.tool_id === 'string' && tool.tool_id.trim() !== '');
-    const skipped = `장비 번호가 없는 행 ${all.length - tools.length}건은 제외`;
+    const skipped = `모듈 번호가 없는 행 ${all.length - tools.length}건은 제외`;
     if (tools.length < all.length && !state.warnings.includes(skipped)) state.warnings.push(skipped);   // 재생할 때마다 같은 경고가 쌓이지 않게
-    if (!tools.length) throw Object.assign(new Error(all.length ? '서버 장비 목록에 장비 번호가 없음' : '서버 장비 목록이 비어 있음'), { empty: true, noId: all.length > 0 });
+    if (!tools.length) throw Object.assign(new Error(all.length ? '서버 모듈 목록에 모듈 번호가 없음' : '서버 모듈 목록이 비어 있음'), { empty: true, noId: all.length > 0 });
     const modules = tools.map(toModule).sort((a, b) => String(a.id).localeCompare(String(b.id)));
     modules.forEach(module => { module.activeState = module.alarmState; });   // 경보 유지 시각 (연속 초과와 합칠 때 씀)
     return { toolsBody, modules };
@@ -600,11 +620,12 @@
       return state;
     }
     ctx = { demo, demoFactors };
-    minutes = savedReplayMinutes();
+    minutes = 0;   // 시작 시점은 서버 연결을 확인한 뒤 정한다 (아래 savedReplayMinutes)
     setSourceLabel('서버 연결 중', API_BASE, 'pending');   // 연결하는 동안은 경고색 배지를 띄우지 않는다 (서버 모드 전환 시 깜빡임 방지)
     showBanner('loading', '서버 데이터를 불러오는 중…');   // 주소는 띠에 적지 않는다 (배지 title 에 있음)
     try {
       await getJson('/health', {}, HEALTH_TIMEOUT_MS);
+      minutes = await savedReplayMinutes();   // 시연 시작 시점(START_AT)에 해당하는 재생 분
       const [{ toolsBody, modules }, summary] = await Promise.all([
         fetchModules(minutes),
         getJson('/api/fleet/summary', replayQuery(minutes)).catch(error => { state.warnings.push(error.message); return null; })
@@ -630,7 +651,7 @@
       // 연결 실패·서버 오류는 getJson 이 일반 Error 로 바꿔 던진다. 그 밖의 TypeError 등은 응답을 화면 값으로 바꾸다 난 오류다
       const convertFailed = error instanceof TypeError || error instanceof RangeError;
       showBanner(error.empty ? 'warn' : 'error', error.empty
-        ? `서버에 연결됐지만 ${error.noId ? '장비 목록에 장비 번호가 없어' : '장비 목록이 비어 있어'} 예시 데이터로 표시합니다`
+        ? `서버에 연결됐지만 ${error.noId ? '모듈 목록에 모듈 번호가 없어' : '모듈 목록이 비어 있어'} 예시 데이터로 표시합니다`
         : error.httpStatus
           ? '서버가 오류로 응답해 예시 데이터로 표시합니다'   // 연결은 됐지만 서버가 오류를 돌려줌
           : convertFailed

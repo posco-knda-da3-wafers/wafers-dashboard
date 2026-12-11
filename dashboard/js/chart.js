@@ -243,7 +243,7 @@ function drawChart() {
 
   // 설비 대기 구간: 옅은 바탕 + 양쪽 점선 + '대기 중' 문구. 선은 대기 앞에서 끝나고 재개 지점부터 새로 시작한다(segments).
   const runs = standbyRuns(trendsWithHistory.map(({ values }) => values));
-  byId('limit-standby').hidden = !runs.length;   // 범례 '설비 대기'는 대기 구간이 있을 때만
+  byId('limit-standby').hidden = !runs.length;   // 범례 '대기'는 대기 구간이 있을 때만
 
   function standbyBand({ start, end, open }) {
     const x1 = slotX(start - .5);                  // 마지막 값과 첫 빈 칸 사이부터
@@ -258,13 +258,13 @@ function drawChart() {
 
   // 대기 구간 문구 (선을 그린 뒤 맨 위에 얹는다)
   // 실제 서버는 짧은 대기가 잦게 끊겨 오므로, 문구 폭보다 좁은 닫힌 구간이나 앞 문구와 겹치는 문구는 생략한다
-  // (옅은 바탕·점선과 범례 '설비 대기'로 구간은 계속 보인다). 지금 대기 중인 열린 구간 문구는 늘 그린다.
+  // (옅은 바탕·점선과 범례 '대기'로 구간은 계속 보인다). 지금 대기 중인 열린 구간 문구는 늘 그린다.
   function standbyLabels() {
     // 구간마다 문구 상자 계산: 구간 가운데에 두되 그래프 밖으로 나가면 안쪽으로 밀어 넣는다
     const boxes = runs.map(({ start, end, open }) => {
       const x1 = slotX(start - .5);
       const x2 = open ? plot.right : slotX(end + .5);
-      const title = open ? '대기 중' : '설비 대기';
+      const title = open ? '대기 중' : '대기';   // 용어 정리 10: 설비 대기 → 대기
       const period = open ? `${kstTime.format(slotTime(start))}~` : `${kstTime.format(slotTime(start))}~${kstTime.format(slotTime(end))}`;
       const width = Math.max(context.measureText(title).width, context.measureText(period).width) + 10;
       const center = Math.max(plot.left + width / 2, Math.min((x1 + x2) / 2, plot.right - width / 2));

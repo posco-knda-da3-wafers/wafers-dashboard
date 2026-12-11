@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>이온 밀 챔버 절면도 v3</title>
+  <title>이온 밀 챔버 단면도 v3</title>
   <script>
     // 근거창(iframe) 안에서 열렸는지 표시
     if (new URLSearchParams(location.search).has("embed")) document.documentElement.dataset.embedded = "true";
@@ -193,12 +193,12 @@
 <body>
   <main class="page">
     <header class="head">
-      <h1>이온 밀 챔버 절면도</h1>
+      <h1>이온 밀 챔버 단면도</h1>
       <span class="meta">ION MILL · CUTAWAY · 계통 보기</span>
     </header>
 
     <div class="layout">
-      <section class="card" aria-label="절면도">
+      <section class="card" aria-label="단면도">
         <div class="toolbar">
           <div class="tool">셔터
             <div class="seg" id="shutter-seg" role="group" aria-label="셔터 상태">
@@ -219,7 +219,7 @@
           <span class="hint">그림을 끌어서 돌려 보세요</span>
         </div>
         <div class="stage" id="stage">
-          <canvas id="base" role="img" aria-label="앞면을 잘라낸 이온 밀 챔버와 헬륨 냉각 회로의 3D 절면도"></canvas>
+          <canvas id="base" role="img" aria-label="앞면을 잘라낸 이온 밀 챔버와 헬륨 냉각 회로의 3D 단면도"></canvas>
           <canvas id="overlay" class="overlay" aria-hidden="true"></canvas>
           <div id="pins"></div>
           <p class="stage-note" id="stage-note"></p>
@@ -846,7 +846,7 @@
         const alarmHere = state.alarm?.part === part.key;
         info.dataset.fault = String(alarmHere);
         const alarmLine = alarmHere ? `<p class="alarm-desc"></p>` : "";
-        info.innerHTML = `<p class="eyebrow">${alarmHere ? "추정 점검 위치" : String(part.no).padStart(2, "0")} · ${sysOf[part.sys].name}</p><h3>${part.name}</h3>${alarmLine}<p>${desc}</p>${sensors(part.sensors)}${inFault}`;
+        info.innerHTML = `<p class="eyebrow">${alarmHere ? "점검 권장 위치" : String(part.no).padStart(2, "0")} · ${sysOf[part.sys].name}</p><h3>${part.name}</h3>${alarmLine}<p>${desc}</p>${sensors(part.sensors)}${inFault}`;
         if (alarmHere) info.querySelector(".alarm-desc").textContent = state.alarm.desc;   // 외부 문구는 글자로만 넣는다
       } else if (fault) {
         info.innerHTML = `<p class="eyebrow">고장 예시 · 증상 흐름</p><h3>${fault.title}</h3><ol class="chain">${fault.chain.map((c) => `<li>${c}</li>`).join("")}</ol>`;

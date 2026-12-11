@@ -1,4 +1,4 @@
-// 모델 정보 창 (간소화판): 지금 쓰는 모델 · 경보 기준 · 성능 4개, 나머지는 접힌 '상세 보기'.
+// 모델 정보 창 (간소화판): 운영 중인 모델 · 경보 기준 · 성능 4개, 나머지는 접힌 '상세 보기'.
 // 일반 script(전역 범위 공유): 최상위 이름이 다른 파일과 겹치면 안 된다. 로드 순서는 index.html 참고.
 // 값 출처: 버전·기준값 = 서버(DB models → /api/tools), 성능·구성 = model-catalog.js(버전별 고정값),
 //          레지스트리 버전 표 = mlops-panel.js(/api/v1/models, 상세 보기 안 #model-registry-slot 에 들어감)
@@ -174,6 +174,15 @@ function richText(parts) {
   return span;
 }
 
+// 서버 승격 판정 사유(wafers-core ml/mlops/gate.py)의 용어를 화면 용어로 바꾼다 (용어 정리 13·14·17 · 2026-12-11)
+// 예: '20대 재현율 퇴행(63.5% → 57.7%)' → '모듈 20개 포착률 하락(63.5% → 57.7%)'. 서버 값 자체는 바꾸지 않는다
+function plainGateReason(text) {
+  return String(text ?? '')
+    .replace(/재현율/g, '포착률')                 // 14. 재현율 → 포착률
+    .replace(/퇴행/g, '하락')                     // 17. 퇴행 → 하락
+    .replace(/(\d+)대(?=[\s·]|$)/g, '모듈 $1개');   // 13. 20대·19대 → 모듈 20개·모듈 19개
+}
+
 // ===== 성능 카드 4개 =====
 function renderModelPerf() {
   const entry = modelCatalogEntry();
@@ -204,7 +213,7 @@ function renderModelPerf() {
   const cards = [
     ['recall', '고장 포착률', pct(m.recall), m.recallCounts ? `실제 고장 ${m.recallCounts[1]}건 중 ${about('recall')}${m.recallCounts[0]}건을 미리 경보${estimated.has('recall') ? ' (비율로 계산)' : ''}` : '실제 고장 중 미리 경보한 비율'],
     ['precision', '출동 적중률', pct(m.precision), m.precisionCounts ? `경보 ${m.precisionCounts[1]}건 중 ${about('precision')}${m.precisionCounts[0]}건이 실제 고장` : '경보 중 실제 고장으로 이어진 비율'],
-    ['faPerWeek', '오경보', withUnit(m.faPerWeek, 2, '주 ', '회'), Number.isFinite(m.faTarget) ? `장비 1대 기준 · 목표 주 ${m.faTarget.toFixed(1)}회 이하` : '장비 1대 기준'],
+    ['faPerWeek', '오경보', withUnit(m.faPerWeek, 2, '주 ', '회'), Number.isFinite(m.faTarget) ? `모듈 1개 기준 · 목표 주 ${m.faTarget.toFixed(1)}회 이하` : '모듈 1개 기준'],
     // 용어는 '중앙값'으로 통일 (DB 지표 이름 lead_median_hours). 출처 확인 전이면 같은 줄에 '출처 확인 중'을 함께 적는다
     ['leadHours', '미리 알린 시간', withUnit(m.leadHours, 1, '', '시간'), `경보부터 고장까지 중앙값${unverified.has('leadHours') ? ' · 출처 확인 중' : ''}`]
   ];
@@ -223,7 +232,7 @@ function renderModelPerf() {
   }));
   // 출처: DB 성능 기록이면 그렇다고 적고, 고정값이면 평가 범위만 적는다
   const window_ = evalWindowText(registryModel(resolveModel().version));
-  const basis = m.source === 'registry' ? `${window_ ? `시험 구간 ${window_}` : '시험 구간'} · 장비 20대` : m.source === 'db' ? 'DB 성능 기록(시험 구간 70~100% · 장비 20대)' : (entry?.evalScope.split(' · ').slice(0, 3).join(' · ') ?? '');
+  const basis = m.source === 'registry' ? `${window_ ? `시험 구간 ${window_}` : '시험 구간'} · 모듈 20개` : m.source === 'db' ? 'DB 성능 기록(시험 구간 70~100% · 모듈 20개)' : (entry?.evalScope.split(' · ').slice(0, 3).join(' · ') ?? '');
   const estimatedShown = [...estimated].some(key => m[`${key}Counts`]);   // '약 n건' 이 실제로 화면에 나왔는지
   scope.textContent = `${basis} 기준 · 고장을 놓치지 않는 쪽(포착률)을 우선해 기준을 정했습니다.${unverified.size ? ' ‘확인 중’ 표시 값은 출처를 확인하고 있습니다.' : ''}${estimatedShown ? ' ‘약’ 건수는 비율로 계산한 값입니다.' : ''}`;
   // 창 맨 아래 출처 문구: 성능을 DB 에서 받았는지 고정값인지에 맞춘다
@@ -231,7 +240,7 @@ function renderModelPerf() {
   if (footnote) footnote.textContent = m.source === 'registry' ? '버전·예측 구간·경보 기준값·성능·판정은 서버 모델 목록 값, 구성은 버전별 고정 값입니다.' : m.source === 'db' ? '버전·경보 기준값과 성능은 서버(DB) 값, 구성은 버전별 고정 값입니다.' : '버전·경보 기준값은 서버(DB) 값, 성능·구성은 버전별 고정 값입니다.';
 }
 
-// ===== 지금 쓰는 모델 · 경보 기준 · 상세 =====
+// ===== 운영 중인 모델 · 경보 기준 · 상세 =====
 function renderModelInfo() {
   requestServerModel();
   const model = demo.model;
@@ -242,14 +251,14 @@ function renderModelInfo() {
   const minutes = model.debounceSteps * model.stepMinutes;   // 연속 판정에 걸리는 시간 (분)
   byId('header-model-version').textContent = model.version;
 
-  // 지금 쓰는 모델: 한글 이름(고정) · DB 버전(서버) · 상태
+  // 운영 중인 모델: 한글 이름(고정) · DB 버전(서버) · 상태
   byId('model-name').textContent = model.name;
   byId('model-version').textContent = model.version;
   byId('model-version').hidden = !model.version;
   const listed = registryModel(resolved.version);   // 서버 목록의 이 버전 줄 (없으면 null)
   const isActive = typeof listed?.is_active === 'boolean' ? listed.is_active : model.isActive;
   byId('model-state').textContent = isActive ? '운영 중' : '비활성';
-  byId('model-desc').replaceChildren(richText([`${model.stepMinutes}분마다 장비별로 `, [`향후 ${short}시간`], '·', [`향후 ${long}시간`], ' 안에 냉각 고장이 날 위험도를 계산합니다.']));
+  byId('model-desc').replaceChildren(richText([`${model.stepMinutes}분마다 모듈별로 `, [`향후 ${short}시간`], '·', [`향후 ${long}시간`], ' 안에 냉각 고장이 날 위험도를 계산합니다.']));
   // 설비별로 버전이 섞였을 때만 한 줄 알린다
   const notice = byId('model-notice');
   notice.hidden = true;
@@ -267,7 +276,7 @@ function renderModelInfo() {
     // available_tools 를 주지 않는 옛 서버면 기록 있는 설비 수를 알 수 없으므로 전체 설비 수로 본다 (예전 동작과 같음)
     const withData = availableTools ?? toolCount;
     if (activeTools > 0 && activeTools < withData) {
-      const mixed = `기록이 있는 설비 ${withData}대 중 ${activeTools}대가 이 버전을 쓰고, 나머지 ${withData - activeTools}대는 다른 버전 값입니다.`;
+      const mixed = `기록이 있는 모듈 ${withData}개 중 ${activeTools}개가 이 버전을 쓰고, 나머지 ${withData - activeTools}개는 다른 버전 값입니다.`;
       notice.textContent = mixed;
       notice.hidden = false;
     }
@@ -280,8 +289,8 @@ function renderModelInfo() {
   const rules = [
     ['priority', '우선 점검', [`${short}시간 위험도가 `, [riskText(ruleLimits.six)], ' 이상으로 ', [`${minutes}분`], `(${model.debounceSteps}회 연속) 이어질 때`]],
     ['watch', '관찰', [`${long}시간 위험도가 `, [riskText(ruleLimits.day)], ' 이상으로 ', [`${minutes}분`], ' 이어질 때 · 고압 재가동 규칙(R2·R4)에 걸릴 때']],
-    ['etc', '재알림 억제', ['한 번 울린 경보는 ', [`${model.cooldownHours}시간`], ' 동안 다시 울리지 않습니다']],
-    ['etc', '대기', [`최근 ${model.freshMinutes}분 안에 기록이 없는 장비는 판단하지 않고 대기로 표시합니다`]]
+    ['etc', '중복 경보 방지', ['한 번 울린 경보는 ', [`${model.cooldownHours}시간`], ' 동안 다시 울리지 않습니다']],
+    ['etc', '대기', [`최근 ${model.freshMinutes}분 안에 기록이 없는 모듈은 위험도를 계산하지 않고 대기로 표시합니다`]]
   ];
   byId('model-rules').replaceChildren(...rules.map(([kind, label, parts]) => {
     const item = element('li');
@@ -304,11 +313,12 @@ function renderModelInfo() {
   // 표시 이름의 '(3h·12h)' 약어는 '· 3·12시간'으로 풀어 쓴다 (버전 표와 같은 표기 · 2026-12-10)
   const dbName = (listed?.display_name ?? modelServer?.active?.model_name ?? null)?.replace(/\s*\((\d+)h·(\d+)h\)\s*$/, ' · $1·$2시간') ?? null;
   // 승격 판정 (서버 gate_verdict · gate.reason)
-  // 재학습 판정: 버전 표의 '판정' 칸과 같은 말(통과·거절·기준)로 맞춘다 (예전 '보류(거절)'·'판정 없음')
-  const verdict = listed ? ({ promote: '통과', hold: '거절' }[listed.gate_verdict] ?? '기준 버전') + (listed.gate?.reason ? ` · ${listed.gate.reason}` : '') : null;
+  // 재학습 판정: 버전 표의 '판정' 칸과 같은 말(통과·미통과·기준)로 맞춘다 (용어 정리 16: 거절 → 미통과)
+  // 서버 사유 문구는 화면 용어로 바꿔 보여 준다 (재현율 → 포착률, 퇴행 → 하락, 20대 → 모듈 20개)
+  const verdict = listed ? ({ promote: '통과', hold: '미통과' }[listed.gate_verdict] ?? '기준 버전') + (listed.gate?.reason ? ` · ${plainGateReason(listed.gate.reason)}` : '') : null;
   // 버전을 어디서 읽었는지: API 경로·필드 이름 없이 출처만 (판별 못 했으면 줄을 뺀다)
   const howText = { registry: '서버 모델 목록', db: '서버 DB 모델 정보', api: '서버 예측 응답', tools: '서버 설비 목록', threshold: '경보 기준값으로 판별', example: '예시 데이터' }[resolved.how];
-  const statusText = { active: '운영', archived: '보관', rejected: '거절', candidate: '후보' }[listed?.status] ?? listed?.status;
+  const statusText = { active: '운영', archived: '보관', rejected: '승격 미통과', candidate: '후보' }[listed?.status] ?? listed?.status;
   const evalText = evalWindowText(listed);
   // 값이 없는 줄은 '—'로 남기지 않고 뺀다
   fillFacts(byId('model-detail-config'), [

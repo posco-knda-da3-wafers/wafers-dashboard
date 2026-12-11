@@ -20,8 +20,8 @@ function showModule(module, announce = true) {
     // 원인 부위·조치 문구는 경보 상세(권장 조치 카드)가 있으면 거기서만 보여 준다 (같은 문장 반복 줄이기 · 2026-12-10)
     const adviceShown = Boolean(module.alarm) && Array.isArray(module.alarmAdvice) && module.alarmAdvice.length > 0;
     if (module.action && !adviceShown) heading.append(element('span', 'trend-context', module.action));
-    // 대기 = 서버 hold: 30분 이상 비가동이라 위험도 판단을 보류한 상태
-    else if (module.status === 'idle') heading.append(element('span', 'trend-context', isServerMode() ? '30분 이상 비가동 · 위험도 판단 보류' : '비가동 · 위험도 판단 보류'));
+    // 대기 = 서버 hold: 30분 넘게 기록이 없어 위험도를 계산하지 않는 상태 (용어 정리 10: 비가동·판단 보류 → 대기)
+    else if (module.status === 'idle') heading.append(element('span', 'trend-context', isServerMode() ? '대기 · 30분 넘게 기록 없음' : '대기 · 위험도 계산 안 함'));
   }
 
   const alarm = module?.alarm;

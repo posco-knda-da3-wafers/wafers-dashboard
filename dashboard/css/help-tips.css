@@ -51,7 +51,7 @@ html[data-theme="light"] {
   box-sizing: border-box;
   width: var(--help-w, 380px); max-width: calc(100vw - 24px);
   overflow: visible;
-  padding: 13px 16px 14px;
+  padding: 15px 19px 16px;   /* 큰 화면 발표용으로 글자와 함께 키움 (2026-12-11) */
   border: 1px solid var(--help-line); border-radius: 10px;
   background: var(--help-bg); color: var(--help-text);
   box-shadow: var(--help-shadow);
@@ -68,26 +68,28 @@ html[data-theme="light"] {
 .help-tip[data-side="down"]::before { top: -7px; border-right: 0; border-bottom: 0; }
 .help-tip[data-side="up"]::before { bottom: -7px; border-left: 0; border-top: 0; }
 
-.help-tip-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 7px; }
-.help-tip-head b { font-size: 14.5px; font-weight: 700; color: var(--help-text); }
-.help-tip-head small { margin-left: auto; color: var(--help-sub); font-size: 11px; white-space: nowrap; }
-.help-tip p { display: grid; grid-template-columns: 44px 1fr; column-gap: 6px; margin: 0 0 3px; color: var(--help-body); font-size: 13px; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+.help-tip-head { display: flex; align-items: baseline; gap: 9px; margin-bottom: 9px; }
+.help-tip-head b { font-size: 17.5px; font-weight: 700; color: var(--help-text); }
+.help-tip-head small { margin-left: auto; color: var(--help-sub); font-size: 13px; white-space: nowrap; }
+.help-tip p { display: grid; grid-template-columns: 54px 1fr; column-gap: 7px; margin: 0 0 4px; color: var(--help-body); font-size: 15.5px; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
 .help-tip p:last-child { margin-bottom: 0; }
-.help-tip-key { padding-top: 2px; color: var(--help-key); font-size: 11px; font-weight: 700; letter-spacing: 0; }
+.help-tip-key { padding-top: 3px; color: var(--help-key); font-size: 13px; font-weight: 700; letter-spacing: 0; }
 .help-tip p.is-read { color: #fff; }
 .help-tip p.is-read .help-tip-key { color: var(--help-read); }
 .help-tip em { font-style: normal; font-weight: 700; }
 .help-tip em.help-up { color: var(--help-up); }
 .help-tip em.help-down { color: var(--help-down); }
 /* 상태 색 네모 ({칸:우선} 등) */
-.help-sw { display: inline-block; width: 10px; height: 10px; margin-right: 3px; border: 1px solid rgb(255 255 255 / .35); border-radius: 2px; vertical-align: -1px; }
+.help-sw { display: inline-block; width: 12px; height: 12px; margin-right: 3px; border: 1px solid rgb(255 255 255 / .35); border-radius: 2px; vertical-align: -1px; }
 .help-sw.is-priority { background: var(--priority-border); }
 .help-sw.is-watch { background: var(--watch-border); }
 .help-sw.is-normal { background: var(--normal-border); }
 .help-sw.is-idle { background: transparent; border: 1px dashed var(--idle-border); }
 
-/* 좁은 화면: 말풍선 글자를 조금 줄이고 줄 이름 칸을 좁힌다 */
+/* 좁은 화면: 말풍선 글자를 조금 줄이고 줄 이름 칸을 좁힌다 (휴대폰은 가까이서 보므로 예전 크기에 가깝게) */
 @media (max-width: 480px) {
   .help-tip { padding: 11px 12px 12px; }
-  .help-tip p { grid-template-columns: 40px 1fr; font-size: 12.5px; }
+  .help-tip-head b { font-size: 15px; }
+  .help-tip p { grid-template-columns: 44px 1fr; font-size: 13.5px; }
+  .help-tip-key { font-size: 11.5px; }
 }

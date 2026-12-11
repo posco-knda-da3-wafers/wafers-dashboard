@@ -151,7 +151,7 @@ function renderHistory() {
       record.type = 'button';
       record.setAttribute('aria-pressed', 'false');
       record.setAttribute('aria-controls', 'chart chart-marker');
-      record.append(element('span', 'record-arrow', '차트에 표시 ↑'));
+      record.append(element('span', 'record-arrow', '그래프에서 보기 ↑'));   // 용어 정리 12
       const buttons = [record];
       if (alarm) {
         buttons.push(alarmTrigger);

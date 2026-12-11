@@ -15,7 +15,7 @@ const MODEL_CATALOG = {
   // 출처: wafers-core outputs/eval.json (02_evaluate.py --with-ci, all_20_tools · P1_OR_P2, 시험 70~100%)
   'cooling_3h12h_v1.0': {
     thresholdExact: { six: '0.081336', day: '0.127950' },                 // manifest thr_p1·thr_p2 (55~70% 보정, 운영점 FA_2.0)
-    falseAlarmBudget: '3시간 주 1.07회 · 12시간 주 2.0회 (장비당) · 재학습 승격 상한 주 2.0회',   // manifest cal_fa_wk_p1·p2
+    falseAlarmBudget: '3시간 주 1.07회 · 12시간 주 2.0회 (모듈당) · 재학습 승격 상한 주 2.0회',   // manifest cal_fa_wk_p1·p2
     metrics: {
       recall: 0.731, recallCounts: [125, 171],      // 관측 고장 171건 중 새 경보 89 + 켜진 경보 36
       precision: 0.292, precisionCounts: [165, 565], // 출동 565건 중 실제 고장을 덮은 165건 (dispatch_hit_rate)
@@ -23,7 +23,7 @@ const MODEL_CATALOG = {
       leadHours: 5.65,                               // median_lead_hours
       f2: 0.562
     },
-    evalScope: '시험 구간 70~100% · 장비 20대 · 약 4.5개월 · 12시간 관측 창 고장 171건 · 사건·출동 단위 집계',
+    evalScope: '시험 구간 70~100% · 모듈 20개 · 약 4.5개월 · 12시간 관측 창 고장 171건 · 사건·출동 단위 집계',
     structure: 'LightGBM·XGBoost·CatBoost 앙상블 · 3시간·12시간 합계 18모델',
     features: '18개 (고장 이력 8 · 센서·정비 10)'
   }

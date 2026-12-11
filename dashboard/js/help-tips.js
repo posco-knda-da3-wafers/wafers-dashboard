@@ -31,6 +31,7 @@
   const GAP = 11;            // 아이콘과 말풍선 사이
   const EDGE = 12;           // 화면 가장자리 여백
   const ARROW_X = 34;        // 말풍선 왼쪽 끝에서 꼬리까지 (시안과 같게)
+  const TIP_SCALE = 1.2;     // 큰 화면 발표용으로 키운 글자 비율 (help-tips.css 의 글자 크기와 맞춤 · 2026-12-11)
   const HOVER_CLOSE_MS = 140;   // 마우스가 아이콘→말풍선으로 옮겨 가는 사이 닫히지 않게 기다리는 시간
   const SWATCH = { 우선: 'priority', 관찰: 'watch', 정상: 'normal', 대기: 'idle' };   // {칸:우선} → 상태 색
 
@@ -174,7 +175,7 @@
       pinned = Boolean(pin);                                    // 새 아이콘: 이번 방식(누름/올림)을 따른다
     } else if (pin) pinned = true;                              // 같은 아이콘: 올림으로 열린 걸 누르면 고정
     markIcon(icon, true);
-    const width = PLACES[name]?.[4] ?? 380;
+    const width = Math.round((PLACES[name]?.[4] ?? 380) * TIP_SCALE);   // 글자를 키운 만큼 너비도 넓힘 (용어 정리 32)
     tip.style.setProperty('--help-w', `${width}px`);
     showTip(icon.closest('dialog[open]') || document.body);
     place();

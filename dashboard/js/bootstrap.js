@@ -137,7 +137,8 @@ function init() {
   window.addEventListener('wafers:themechange', () => drawChart());   // 테마를 바꾸면 차트 색(CSS 변수)을 다시 읽어 그린다
 
   byId('account-role').textContent = roleNames[session.role] ?? '운영팀';
-  byId('account-id').textContent = session.account || '예시 계정';
+  // 조치 기록·경보 확인의 작성자 이름(actorName)과 같은 이름을 헤더에 쓴다 (용어 정리 28 · 2026-12-11)
+  byId('account-id').textContent = actorName();
   byId('logout-button').addEventListener('click', () => {
     // 로그인 상태(이 탭의 세션)만 지운다. 경보 확인·조치 기록은 DB 대신 쓰는 예시 기록이라 남겨 둔다
     try {
