@@ -4,7 +4,8 @@
 # 필요한 Secrets: EC2_HOST, EC2_USER, EC2_SSH_KEY, APP_DIR (APP_DIR = EC2 의 wafers-dashboard 경로)
 # ※ 빌드가 없다: nginx 공식 이미지에 dashboard/ 와 deploy/nginx.conf.template 를 마운트만 한다
 # ※ wafers-net 은 wafers-core 가 만든 네트워크이므로 core 가 먼저 떠 있어야 함
-# ※ .env(DASHBOARD_PORT 등)는 git 에 없으므로 EC2 에 그대로 남는다 (git reset 으로 지워지지 않음)
+# ※ HTTPS: 인증서(/etc/letsencrypt/live/wafers.site)는 EC2 에서 certbot 으로 먼저 발급돼 있어야 한다 (없으면 기동 실패 → 롤백)
+# ※ .env(DASHBOARD_PORT·DASHBOARD_HTTPS_PORT 등)는 git 에 없으므로 EC2 에 그대로 남는다 (git reset 으로 지워지지 않음)
 name: Deploy
 # Actions 목록에서 머지 배포/수동 실행과 배포 커밋이 바로 보이도록 표시
 run-name: "Deploy ${{ github.ref_name }} (${{ github.event_name == 'workflow_dispatch' && '수동 실행' || '머지' }}) @ ${{ github.sha }}"
@@ -69,16 +70,20 @@ jobs:
             git reset --hard "$DEPLOY_SHA"
             echo "배포: $PREV → $DEPLOY_SHA"
 
-            PORT=""
+            HTTPS_PORT=""
             if [ -f .env ]; then
-              PORT=$(grep -E '^DASHBOARD_PORT=' .env | cut -d= -f2 | tr -d '\r' || true)
+              HTTPS_PORT=$(grep -E '^DASHBOARD_HTTPS_PORT=' .env | cut -d= -f2 | tr -d '\r' || true)
             fi
-            PORT=${PORT:-80}
+            HTTPS_PORT=${HTTPS_PORT:-443}
+            # 80 은 https 로 리다이렉트(301)만 하므로 curl -f 로는 성공으로 보인다 → 443 에 실제 도메인 인증서로 확인
+            # --resolve: 외부 DNS 를 거치지 않고 이 서버(127.0.0.1)에 wafers.site 로 접속해 인증서 검증까지 한다
+            SITE="https://wafers.site:$HTTPS_PORT"
+            RESOLVE="--resolve wafers.site:$HTTPS_PORT:127.0.0.1"
 
-            # 화면 파일이 Nginx 로 제공되는지 확인: 인자 = 시도 횟수(3초 간격). 배포와 롤백에서 함께 사용
+            # 화면 파일이 Nginx(HTTPS)로 제공되는지 확인: 인자 = 시도 횟수(3초 간격). 배포와 롤백에서 함께 사용
             wait_healthy() {
               for i in $(seq 1 "$1"); do
-                if curl -fsS -o /dev/null "http://127.0.0.1:$PORT/login.html"; then return 0; fi
+                if curl -fsS $RESOLVE -o /dev/null "$SITE/login.html"; then return 0; fi
                 sleep 3
               done
               return 1
@@ -110,7 +115,7 @@ jobs:
             fi
 
             # 참고: Nginx → core 프록시 확인. 실패해도 대시보드 배포는 성공으로 둔다
-            if curl -fsS "http://127.0.0.1:$PORT/health"; then
+            if curl -fsS $RESOLVE "$SITE/health"; then
               echo
             else
               echo "::warning::/health 실패 → 대시보드는 배포됐지만 core(api) 응답이 없습니다. core 상태를 확인하세요."

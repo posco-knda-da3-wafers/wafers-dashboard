@@ -8,10 +8,35 @@
 #   외부에 공개하기 전에는 아래 limit_except 를 GET 으로 되돌려 다시 잠근다
 # - 모델 버전 전환 토큰은 Nginx 가 서버 환경변수로 붙인다 → 브라우저·화면 코드에는 토큰이 없다.
 #   core 도 MLOPS_CONTROL_ENABLED=true 일 때만 전환을 받는다 (이중 잠금)
+# - HTTPS: 인증서는 호스트의 certbot(--standalone)이 발급·갱신하고 /etc/letsencrypt 를 읽기 전용 마운트한다.
+#   80 은 https://wafers.site 로 넘기기만 하고, 컨테이너 healthcheck 용 /nginx-health 만 직접 응답한다
+
+# 80: HTTP → HTTPS 리다이렉트 (www·IP 로 들어와도 대표 주소로 모은다)
 server {
-    listen 80;
+    listen 80 default_server;
     server_name _;
     server_tokens off;
+
+    # 컨테이너 healthcheck 용 (리다이렉트하면 컨테이너 안에서 외부 도메인을 다시 부르게 됨)
+    location = /nginx-health {
+        access_log off;
+        return 200 "ok\n";
+    }
+
+    location / {
+        return 301 https://wafers.site$request_uri;
+    }
+}
+
+# 443: 실제 화면 + core API 중계
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name _;
+    server_tokens off;
+
+    ssl_certificate     /etc/letsencrypt/live/wafers.site/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/wafers.site/privkey.pem;
 
     root /usr/share/nginx/html;          # ./dashboard 를 읽기 전용 마운트
     index login.html;
