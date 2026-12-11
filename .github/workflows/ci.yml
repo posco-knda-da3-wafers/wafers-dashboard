@@ -20,9 +20,22 @@ jobs:
     env:
       # 러너의 80 번과 겹치지 않도록 검증용 포트 사용 (docker-compose.yml 의 DASHBOARD_PORT)
       DASHBOARD_PORT: "8080"
-      BASE: http://127.0.0.1:8080
+      DASHBOARD_HTTPS_PORT: "8443"
+      # 러너에는 Let's Encrypt 인증서가 없으므로 자체서명 인증서 폴더를 /etc/letsencrypt 자리에 마운트
+      SSL_DIR: ${{ github.workspace }}/ci-ssl
+      HTTP_BASE: http://127.0.0.1:8080
+      BASE: https://127.0.0.1:8443
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # 운영과 같은 경로(live/wafers.site/)에 자체서명 인증서를 만든다 (스모크는 curl -k 로 검증 생략)
+      - name: CI 용 자체서명 인증서 생성
+        run: |
+          mkdir -p "$SSL_DIR/live/wafers.site"
+          openssl req -x509 -nodes -newkey rsa:2048 -days 1 -subj "/CN=wafers.site" \
+            -keyout "$SSL_DIR/live/wafers.site/privkey.pem" \
+            -out "$SSL_DIR/live/wafers.site/fullchain.pem"
+          chmod 644 "$SSL_DIR/live/wafers.site/"*.pem
 
       # docker-compose.yml 이 wafers-net 을 external 로 쓰므로 core 대신 미리 만든다
       - name: 공유 네트워크 생성 (wafers-net)
@@ -36,6 +49,7 @@ jobs:
         run: |
           docker run --rm --add-host api:127.0.0.1 -e MLOPS_CONTROL_TOKEN=ci-token \
             -v "$PWD/deploy/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro" \
+            -v "$SSL_DIR:/etc/letsencrypt:ro" \
             nginx:1.27-alpine nginx -t
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -63,12 +77,12 @@ jobs:
       - name: 대시보드 기동 (healthcheck 대기)
         run: docker compose up -d --wait
 
-      - name: Nginx 스모크 (정적 파일, 프록시, 허용 메서드, 숨김 파일 차단, 보안 헤더)
+      - name: Nginx 스모크 (HTTPS 리다이렉트, 정적 파일, 프록시, 허용 메서드, 숨김 파일 차단, 보안 헤더)
         run: |
           fail=0
-          # 인자: 기대 상태코드, 메서드, 경로
+          # 인자: 기대 상태코드, 메서드, 경로 (HTTPS, 자체서명이라 -k)
           check() {
-            code=$(curl -s -o /dev/null -w '%{http_code}' -X "$2" "$BASE$3")
+            code=$(curl -sk -o /dev/null -w '%{http_code}' -X "$2" "$BASE$3")
             if [ "$code" = "$1" ]; then
               echo "OK   $2 $3 → $code"
             else
@@ -76,6 +90,17 @@ jobs:
               fail=1
             fi
           }
+
+          # 80 → https://wafers.site 리다이렉트 (경로·쿼리 유지)
+          loc=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$HTTP_BASE/login.html?x=1")
+          if [ "$loc" = "301 https://wafers.site/login.html?x=1" ]; then
+            echo "OK   HTTP 리다이렉트 → $loc"
+          else
+            echo "::error::HTTP 리다이렉트 결과 '$loc' (기대 '301 https://wafers.site/login.html?x=1')"
+            fail=1
+          fi
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$HTTP_BASE/nginx-health")
+          if [ "$code" = "200" ]; then echo "OK   GET /nginx-health (http) → 200"; else echo "::error::/nginx-health → $code"; fail=1; fi
 
           check 302 GET    /
           check 200 GET    /login.html
@@ -92,14 +117,14 @@ jobs:
           check 403 GET    /.gitignore
 
           # 프록시 응답이 Nginx 가 아니라 stub 에서 온 것인지 본문으로 확인
-          if curl -fsS "$BASE/api/tools" | grep -q '"source":"stub"'; then
+          if curl -fsSk "$BASE/api/tools" | grep -q '"source":"stub"'; then
             echo "OK   /api/tools 본문이 stub 응답"
           else
             echo "::error::/api/tools 가 stub 까지 전달되지 않음"
             fail=1
           fi
 
-          if curl -sI "$BASE/login.html" | grep -qi '^x-content-type-options: *nosniff'; then
+          if curl -skI "$BASE/login.html" | grep -qi '^x-content-type-options: *nosniff'; then
             echo "OK   보안 헤더(nosniff)"
           else
             echo "::error::login.html 에 X-Content-Type-Options 헤더 없음"

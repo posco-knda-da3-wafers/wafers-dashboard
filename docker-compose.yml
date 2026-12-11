@@ -11,7 +11,9 @@ services:
     restart: unless-stopped
     ports:
       # DASHBOARD_PORT 로 호스트 포트 변경 가능 (기본 80). 보안 그룹에서 같은 포트를 연다
+      # 80 은 HTTPS 리다이렉트 + Let's Encrypt 갱신(HTTP-01)에 필요하므로 운영에서는 80 그대로 둔다
       - "${DASHBOARD_PORT:-80}:80"
+      - "${DASHBOARD_HTTPS_PORT:-443}:443"
     environment:
       # 템플릿의 ${MLOPS_CONTROL_TOKEN} 자리를 채운다. 빈 값이어도 반드시 정의돼 있어야 한다
       MLOPS_CONTROL_TOKEN: ${MLOPS_CONTROL_TOKEN:-}
@@ -19,11 +21,14 @@ services:
       - ./dashboard:/usr/share/nginx/html:ro
       # nginx 공식 이미지가 기동 때 환경변수를 채워 /etc/nginx/conf.d/default.conf 를 만든다
       - ./deploy/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+      # certbot 인증서. live/ 가 archive/ 를 가리키는 링크라 폴더 전체를 마운트한다 (CI 는 SSL_DIR 로 자체서명 경로 사용)
+      - ${SSL_DIR:-/etc/letsencrypt}:/etc/letsencrypt:ro
     networks:
       - wafers-net
     healthcheck:
-      # 화면 파일이 제공되는지만 확인 (core 상태와 분리: core 가 꺼져도 대시보드는 healthy)
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/login.html"]
+      # Nginx 가 떠 있는지만 확인 (core 상태와 분리). 80 의 나머지 경로는 https 로 리다이렉트되므로 전용 경로 사용
+      # 화면 파일·인증서 확인은 deploy.yml 이 https 로 한다
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/nginx-health"]
       interval: 30s
       timeout: 5s
       retries: 3
