@@ -8,9 +8,18 @@ const alarm03M02 = { id: 30302, firedAt: '2026-12-03T02:00:00+09:00', six: 20.1,
 const demoUsers = { operations: '운영 책임자', maintenance: '설비 책임자' };
 // 모델 성능·구성 설명값은 모델 버전별로 js/model-catalog.js 에 있다 (모델 정보 창 전용).
 
+// 처음 선택 모듈 정하기: 주소 파라미터 → 시연 기본값(07M01)
+function initialModuleId() {
+  const fixed = '07M01';   // 시연 영상 기준 모듈 (03.08 01:10 시점에 07호기 M01을 바로 보여 준다)
+  const asked = new URLSearchParams(location.search).get('module')?.trim().toUpperCase();   // ?module= 값 (대소문자 무시)
+  return asked && /^\d{2}M\d{2}$/.test(asked) ? asked : fixed;   // 형식(예: 03M02)이 맞을 때만 주소 값을 쓴다
+}
+
 const demo = {
   snapshot: '2026-12-03T09:00:00+09:00',
-  defaultModule: '03M02',
+  // 로그인 직후 처음 선택할 모듈: 주소 ?module=07M02 처럼 주면 그 모듈, 없으면 시연 기준 07호기 M01.
+  // 해당 모듈이 데이터에 없으면 board.js·api-adapter.js 가 우선 점검 → 첫 모듈 순으로 대신 고른다.
+  defaultModule: initialModuleId(),
   limits: { six: 8.1, day: 12.8 },
   // 경보 판정 설정 (ERD models.debounce_steps, cooldown_hours)
   // 활성 모델 (ERD models). 기준값 thr_p1·thr_p2는 위 limits와 같은 값이다.

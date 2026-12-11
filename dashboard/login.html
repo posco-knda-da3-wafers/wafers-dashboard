@@ -332,7 +332,7 @@
     }
     // 데이터 출처 설정(?api_base=, ?api=off, ?replay=)은 로그인 뒤 현황 화면까지 그대로 넘긴다
     // (예: 로컬 API 로 열면 ?api_base=http://127.0.0.1:8100 이 빠지지 않게)
-    const CARRY_PARAMS = ["api_base", "api", "replay"];
+    const CARRY_PARAMS = ["api_base", "api", "replay", "module"];   // module: 처음 선택할 모듈 (?module=07M01)
     const carried = new URLSearchParams();
     for (const [key, value] of new URLSearchParams(location.search)) if (CARRY_PARAMS.includes(key)) carried.set(key, value);
     const dashboardUrl = "./index.html" + (carried.toString() ? "?" + carried.toString() : "");
