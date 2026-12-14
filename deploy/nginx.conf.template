@@ -11,6 +11,18 @@
 # - HTTPS: 인증서는 호스트의 certbot(--standalone)이 발급·갱신하고 /etc/letsencrypt 를 읽기 전용 마운트한다.
 #   80 은 https://wafers.site 로 넘기기만 하고, 컨테이너 healthcheck 용 /nginx-health 만 직접 응답한다
 
+# core API 조회 짧은 캐시 (2026-12-14 50명 동시 접속 부하 테스트 대응)
+# - 관객이 같은 시점의 같은 주소를 동시에 부르므로, 1초 캐시 + proxy_cache_lock 으로 주소마다 core 에는 1건만 보낸다
+# - 정비 기록(쓰기 직후 다시 읽음)·/api/v1/(모델 목록·전환 결과)는 바로 반영돼야 하므로 캐시하지 않는다
+# - 이 파일은 conf.d 로 들어가 http 블록 안에서 읽힌다 → proxy_cache_path·map 을 여기 둘 수 있다
+proxy_cache_path /var/cache/nginx/api levels=1:2 keys_zone=api_cache:10m max_size=100m inactive=10m use_temp_path=off;
+
+map $uri $api_no_cache {
+    default                    0;
+    ~^/api/maintenance-logs    1;
+    ~^/api/v1/                 1;
+}
+
 # 80: HTTP → HTTPS 리다이렉트 (www·IP 로 들어와도 대표 주소로 모은다)
 server {
     listen 80 default_server;
@@ -68,10 +80,29 @@ server {
         proxy_connect_timeout 5s;
         proxy_read_timeout 15s;
 
+        # 조회 짧은 캐시 (GET·HEAD 만 저장됨, 위 map 의 경로는 제외)
+        # lock: 같은 주소를 동시에 부르면 첫 요청만 core 로 가고 나머지는 그 응답을 기다린다
+        # use_stale: core 가 바쁘거나(503) 응답이 없으면 직전 응답으로 대신한다 (화면이 예시 데이터로 떨어지지 않게)
+        proxy_cache api_cache;
+        proxy_cache_key "$request_method$request_uri";
+        proxy_cache_valid 200 1s;
+        proxy_cache_lock on;
+        proxy_cache_lock_timeout 10s;
+        proxy_cache_lock_age 10s;
+        proxy_cache_use_stale updating error timeout http_500 http_502 http_503 http_504;
+        proxy_cache_bypass $api_no_cache;
+        proxy_no_cache $api_no_cache;
+        # 하위 location 에 add_header 가 있으면 상위 헤더가 상속되지 않으므로 보안 헤더를 다시 적는다
+        add_header X-Cache-Status $upstream_cache_status always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Referrer-Policy same-origin always;
+
         # 모델 버전 전환: POST 만, 서버 환경변수의 토큰을 붙여 core 로 전달
         # (하위 location 에 proxy_set_header 가 있으면 상위 값이 상속되지 않으므로 전부 다시 적는다)
         location ~ "^/api/v1/models/[A-Za-z0-9._-]{1,64}/activate$" {
             limit_except POST { deny all; }
+            proxy_cache off;
             proxy_pass $core_api;
             proxy_set_header Host $host;
             proxy_set_header X-Real-IP $remote_addr;

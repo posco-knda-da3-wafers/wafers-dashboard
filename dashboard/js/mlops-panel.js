@@ -257,8 +257,16 @@
     document.getElementById('model-open')?.addEventListener('click', () => { if (!busy) { notice.textContent = ''; refresh(); } });
     // 재생 시점이 바뀌면(처음 불러오기·재생·이동) 운영 중 버전이 달라질 수 있으므로 목록을 다시 받는다.
     // 예전에는 창을 열 때만 다시 받아, 헤더 버전이 이전 시점 값(v1.0)에 머물렀다. 재생 중 요청이 몰리지 않게 마지막 이동 후 0.8초 뒤 한 번만
-    let seekTimer = null;
-    const refreshSoon = () => { clearTimeout(seekTimer); seekTimer = setTimeout(() => { if (!busy) refresh(); }, 800); };
+    // 재생 틱(1초)이 0.8초보다 길어 재생 중에는 매 틱 받게 됐다 → 재생 중에는 3초에 한 번까지만 받고, 멈추면 마지막 시점으로 한 번 더 받는다
+    // (2026-12-14 50명 동시 재생 부하 테스트: 이 요청이 재생 중 요청의 약 1/3. 헤더 버전은 최대 3초 늦게 따라감)
+    const SEEK_REFRESH_DELAY_MS = 800;
+    const SEEK_REFRESH_MIN_GAP_MS = 3000;
+    let seekTimer = null, lastSeekRefresh = 0;
+    const refreshSoon = () => {
+      clearTimeout(seekTimer);
+      const wait = Math.max(SEEK_REFRESH_DELAY_MS, lastSeekRefresh + SEEK_REFRESH_MIN_GAP_MS - Date.now());
+      seekTimer = setTimeout(() => { if (!busy) { lastSeekRefresh = Date.now(); refresh(); } }, wait);
+    };
     document.addEventListener('wafers-api:ready', refreshSoon);
     document.addEventListener('wafers-api:seek', refreshSoon);
     refresh();
